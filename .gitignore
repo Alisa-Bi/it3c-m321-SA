@@ -25,3 +25,7 @@ docker-compose.override.yml
 load-test*.sh
 payload.json
 publish.json
+
+# grill-me
+.grill/
+docs/grill-protokoll-*.md
