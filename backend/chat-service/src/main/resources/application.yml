@@ -41,6 +41,9 @@ chat:
   delivery:
     # Obergrenze der bereitliegenden Nachrichten in der Zustell-Queue je Instanz.
     queue-max-length: ${CHAT_DELIVERY_QUEUE_MAX_LENGTH:990}
+  history:
+    # Groesster erlaubter Wert fuer limit bei GET /messages (docs/spec-chat-oberflaeche.md, Abschnitt 4.2).
+    limit-max: ${CHAT_HISTORY_LIMIT_MAX:200}
   ringbuffer:
     # Ringbuffer der letzten Nachrichten (Spezifikation, Abschnitt 5.4 und 7).
     per-room: ${CHAT_RINGBUFFER_PER_ROOM:5000}

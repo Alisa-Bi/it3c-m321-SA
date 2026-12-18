@@ -91,7 +91,11 @@ git push origin main
 **Commit-Message:** `feat(chat-service): Verlauf eines Raums über GET /messages lesen`
 
 **Geprüft und korrigiert:**
--
+- Beide Testklassen laufen grün: `HistoryControllerIntegrationTest` (echtes PostgreSQL über Testcontainers) und `HistoryDatabaseUnavailableIntegrationTest` (ohne Datenbank, 503).
+- Korrigiert gegenüber dem Auftrag: Der Fall «ohne Datenbank» steht in einer eigenen Testklasse statt in derselben, weil er einen eigenen Spring-Start mit unerreichbarer Datenbank braucht und der andere Test einen Container.
+- Ergänzt gegenüber dem Auftrag: Test für gleiche Zeitstempel (Reihenfolge nach `id` wie in PostgreSQL), Test für Sonderzeichen, Umlaute und Emoji im Text (kommt unverändert zurück), Test der Grenzen `limit=1` und `limit=200`.
+- Beim ersten Lauf war Docker Desktop nicht gestartet, deshalb brach der Test mit echtem PostgreSQL ab (`Could not find a valid Docker environment`). Nach dem Start von Docker lief er grün. Das ist ein Umgebungsfehler und kein Fehler im Code.
+- Bestehende Klassen sind unverändert. Geändert sind nur `application.yml`, `docker-compose.yml` und `.env.example` (je um die neue Einstellung `CHAT_HISTORY_LIMIT_MAX` ergänzt).
 
 ---
 
