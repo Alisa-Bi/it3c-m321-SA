@@ -12,7 +12,8 @@ docker-compose gestartet werden.
    git clone https://github.com/<dein-benutzername>/it3c-m321.git
    cd it3c-m321
    ```
-3. Voraussetzungen installieren: **Java 21**, **Maven**, **Docker Desktop**, **Git**.
+3. Voraussetzungen installieren: **Docker Desktop** und **Git**. Für die Backend-Tests zusätzlich **Java 21** und **Maven**.
+   Die Chat-Oberfläche (Bewertung 3) braucht ausser Docker nichts, kein `npm`, kein Java.
 4. Lokale Umgebungsdatei anlegen und die Werte anpassen:
    ```bash
    cp .env.example .env
@@ -29,19 +30,19 @@ docker compose up --build        # RabbitMQ, PostgreSQL, chat-service und batch-
 ```
 
 Der `chat-service` veröffentlicht bewusst **keinen Port** auf den Host. Der einzige offene Port
-des Gesamtsystems gehört später dem Gateway.
+des Gesamtsystems gehört dem `gateway` (`8080`, seit Bewertung 3).
 
 ## Was gebaut wird
 
 | Baustein | Technologie | Aufgabe | Stand |
 |---|---|---|---|
-| chat-service | Spring Boot 3, Java 21 | `POST /messages` nimmt Nachrichten an und veröffentlicht sie auf `chat.persist` und `chat.delivery`; `GET /stream` liefert sie live per SSE aus und holt verpasste nach. Skalierbar (`--scale chat-service=2`) | vorhanden |
+| chat-service | Spring Boot 3, Java 21 | `POST /messages` nimmt Nachrichten an und veröffentlicht sie auf `chat.persist` und `chat.delivery`; `GET /stream` liefert sie live per SSE aus und holt verpasste nach. Skalierbar (`--scale chat-service=2`). Bewertung 3 ergänzt `GET /messages` (Verlauf lesen) | vorhanden, `GET /messages` in Arbeit |
 | rabbitmq | RabbitMQ 3.13 | Message Queue zwischen den Services, Fanout-Exchange `chat.delivery` | vorhanden |
 | batch-writer | Spring Boot 3, Java 21 | Einziger Schreiber in die Datenbank | vorhanden |
 | postgres | PostgreSQL 16 | Speichert den Chat-Verlauf; der `chat-service` liest daraus nur beim Nachholen | vorhanden |
 | keycloak | Keycloak | Login (OIDC) | folgt |
-| web-gateway | nginx | Einziger nach aussen offener Port | folgt |
-| Web-UI | React | Browser-Client | folgt |
+| gateway | nginx | Einziger nach aussen offener Port (`8080`), liefert die Chat-Oberfläche aus und leitet `/api/messages` und `/api/stream` an den `chat-service` weiter | in Arbeit (Bewertung 3) |
+| web-ui | HTML, CSS, JavaScript (ohne Framework) | Chat-Oberfläche im Browser: Name, Raum, Verlauf, Senden, Live-Anzeige | in Arbeit (Bewertung 3) |
 
 Alles unterhalb des Gateways läuft in einem internen Docker-Netzwerk und ist von aussen nicht
 erreichbar.
@@ -108,7 +109,7 @@ Alle Befehle laufen im Wurzelverzeichnis, Docker muss laufen. Für die Skripte m
 | Szenario | Prüfung |
 |---|---|
 | S1 Tests | `mvn clean test` |
-| S2 Frischer Start | `cp .env.example .env`, `docker compose up -d --build`, `docker compose ps`; `docker compose config` darf kein `published:` enthalten |
+| S2 Frischer Start | `cp .env.example .env`, `docker compose up -d --build`, `docker compose ps`; `docker compose config` darf kein `published:` enthalten (**seit Bewertung 3** genau eines: `8080` am `gateway`) |
 | S3 Zwei Instanzen | `.\scripts\pruefe-live-zustellung.ps1 -Scenarios S3` und Test `TwoInstancesDeliveryIntegrationTest` |
 | S4 Queue-Lebenszyklus | `.\scripts\pruefe-live-zustellung.ps1 -Scenarios S4` und Test `DeliveryQueueIntegrationTest` |
 | S5 Ohne PostgreSQL und batch-writer | `.\scripts\pruefe-live-zustellung.ps1 -Scenarios S5` |
@@ -121,6 +122,52 @@ Alle Befehle laufen im Wurzelverzeichnis, Docker muss laufen. Für die Skripte m
 
 Das Skript ohne `-Scenarios` prüft S3 bis S7 nacheinander.
 
+## Chat-Oberfläche (Bewertung 3)
+
+Zwei Menschen, zwei Browserfenster, ein Gespräch. Die Seite läuft unter **http://localhost:8080**.
+
+### Starten
+
+```bash
+cp .env.example .env                 # unter Windows PowerShell: copy .env.example .env
+docker compose up -d --build         # baut und startet alle Dienste, auch das gateway
+```
+
+Danach `http://localhost:8080` in Chrome öffnen. Es wird nichts weiter installiert.
+
+### Ausprobieren: zwei Fenster
+
+1. Fenster 1 öffnen, Namen **Anna** eingeben, **Raum A** wählen, «Beitreten».
+2. Ein zweites Fenster öffnen (ein neuer Tab geht auch, jedes Fenster und jeder Tab hat seine eigene Identität), Namen **Bernd** eingeben, ebenfalls **Raum A** wählen.
+3. In einem Fenster eine Nachricht schreiben und mit `Enter` senden (`Shift+Enter` macht eine neue Zeile). Sie erscheint im anderen Fenster ohne Neuladen. Eigene Nachrichten stehen rechts in Blau, fremde links in Grau.
+4. Raum wechseln: Auswahl oben in der Kopfzeile. Nachrichten bleiben im jeweiligen Raum.
+
+Zum Prüfen der Verbindungsabbrüche: `docker compose restart chat-service` (die Seite meldet «Verbindung getrennt» und verbindet selbst neu) und `docker compose stop chat-service` / `docker compose start chat-service` (Senden meldet einen Fehler, der Text bleibt im Eingabefeld).
+
+### Tests
+
+```bash
+docker compose --profile test run --rm web-ui-test    # Tests der Seite (Node läuft im Container)
+mvn clean test                                        # Tests des Backends, braucht Java und Docker
+```
+
+### Aufbau
+
+| Ordner | Inhalt |
+|---|---|
+| `web-ui/public/` | die Seite: `index.html`, `style.css`, `js/` |
+| `web-ui/test/` | Tests der Seite |
+| `gateway/` | nginx-Konfiguration und Dockerfile |
+
+Der Browser spricht nur mit dem `gateway`. Seite und Schnittstelle liegen unter demselben Ursprung, darum braucht es kein CORS. Die Schnittstelle: `POST /api/messages` (senden), `GET /api/messages?roomId=…` (Verlauf) und `GET /api/stream?roomId=…` (Live-Strom). Vertrag, Bildschirme, Extras und Abnahmekriterien stehen in [`docs/spec-chat-oberflaeche.md`](docs/spec-chat-oberflaeche.md), die Umsetzung in [`docs/plan-chat-oberflaeche.md`](docs/plan-chat-oberflaeche.md).
+
+### Bekannte Grenzen
+
+- Kein Login: Der Name wird nur eingetippt.
+- Zwei feste Räume (A und B).
+- Es werden die letzten 50 Nachrichten angezeigt, ohne Blättern.
+- Weitere Grenzen: Abschnitt 9 der Spezifikation.
+
 ## Dokumente
 
 - [`PLANUNG.md`](PLANUNG.md) — Auftrag, Stack, Architektur, Nachrichtenfluss, Queues, Datenmodell,
@@ -130,6 +177,7 @@ Das Skript ohne `-Scenarios` prüft S3 bis S7 nacheinander.
 - [`docs/plan-chat-service.md`](docs/plan-chat-service.md) — Schritt-für-Schritt-Plan, nach dem
   der `chat-service` gebaut wurde. Jeder Schritt mit Test.
 - [`docs/spec-live-zustellung.md`](docs/spec-live-zustellung.md) und [`docs/plan-live-zustellung.md`](docs/plan-live-zustellung.md) — Spezifikation und Umsetzungsplan der Live-Zustellung.
+- [`docs/spec-chat-oberflaeche.md`](docs/spec-chat-oberflaeche.md) und [`docs/plan-chat-oberflaeche.md`](docs/plan-chat-oberflaeche.md) — Spezifikation und Umsetzungsplan der Chat-Oberfläche.
 - [`CLAUDE.md`](CLAUDE.md) — Codestil-Regeln für dieses Projekt. Gelten auch für dich.
 - [`docs/flipchart-chat-app.png`](docs/flipchart-chat-app.png) — das Flipchart aus der Lektion,
   von dem die Planung ausgeht.
