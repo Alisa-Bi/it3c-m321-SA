@@ -36,13 +36,13 @@ des Gesamtsystems gehört dem `gateway` (`8080`, seit Bewertung 3).
 
 | Baustein | Technologie | Aufgabe | Stand |
 |---|---|---|---|
-| chat-service | Spring Boot 3, Java 21 | `POST /messages` nimmt Nachrichten an und veröffentlicht sie auf `chat.persist` und `chat.delivery`; `GET /stream` liefert sie live per SSE aus und holt verpasste nach. Skalierbar (`--scale chat-service=2`). Bewertung 3 ergänzt `GET /messages` (Verlauf lesen) | vorhanden, `GET /messages` in Arbeit |
+| chat-service | Spring Boot 3, Java 21 | `POST /messages` nimmt Nachrichten an und veröffentlicht sie auf `chat.persist` und `chat.delivery`; `GET /stream` liefert sie live per SSE aus und holt verpasste nach. Skalierbar (`--scale chat-service=2`). Bewertung 3 ergänzt `GET /messages` (Verlauf lesen) | vorhanden, auch `GET /messages` (Bewertung 3) |
 | rabbitmq | RabbitMQ 3.13 | Message Queue zwischen den Services, Fanout-Exchange `chat.delivery` | vorhanden |
 | batch-writer | Spring Boot 3, Java 21 | Einziger Schreiber in die Datenbank | vorhanden |
 | postgres | PostgreSQL 16 | Speichert den Chat-Verlauf; der `chat-service` liest daraus nur beim Nachholen | vorhanden |
 | keycloak | Keycloak | Login (OIDC) | folgt |
-| gateway | nginx | Einziger nach aussen offener Port (`8080`), liefert die Chat-Oberfläche aus und leitet `/api/messages` und `/api/stream` an den `chat-service` weiter | in Arbeit (Bewertung 3) |
-| web-ui | HTML, CSS, JavaScript (ohne Framework) | Chat-Oberfläche im Browser: Name, Raum, Verlauf, Senden, Live-Anzeige | in Arbeit (Bewertung 3) |
+| gateway | nginx | Einziger nach aussen offener Port (`8080`), liefert die Chat-Oberfläche aus und leitet `/api/messages` und `/api/stream` an den `chat-service` weiter | vorhanden (Bewertung 3) |
+| web-ui | HTML, CSS, JavaScript (ohne Framework) | Chat-Oberfläche im Browser: Name, Raum, Verlauf, Senden, Live-Anzeige, Neuverbindung | vorhanden (Bewertung 3) |
 
 Alles unterhalb des Gateways läuft in einem internen Docker-Netzwerk und ist von aussen nicht
 erreichbar.
@@ -147,9 +147,31 @@ Zum Prüfen der Verbindungsabbrüche: `docker compose restart chat-service` (die
 ### Tests
 
 ```bash
+docker compose --profile test build web-ui-test       # Test-Image neu bauen (nach jeder Änderung unter web-ui/ nötig)
 docker compose --profile test run --rm web-ui-test    # Tests der Seite (Node läuft im Container)
 mvn clean test                                        # Tests des Backends, braucht Java und Docker
 ```
+
+`docker compose run` baut das Image nicht von selbst neu. Ohne den ersten Befehl laufen nach einer Änderung noch die alten Tests.
+
+### Abnahme Bewertung 3: Szenarien S1 bis S8
+
+Gemessen wird von Hand im aktuellen Chrome auf einem frischen Klon (`.env` aus `.env.example`, `docker compose up -d --build`).
+Die Tabelle nennt den Handgriff. Ein Szenario gilt erst als bestanden, wenn es so ausgeführt wurde. Die Ergebnisse stehen im
+Plan, [`docs/plan-chat-oberflaeche.md`](docs/plan-chat-oberflaeche.md), Schritt 11.
+
+| Szenario | Handgriff |
+|---|---|
+| S1 Start | `docker compose config`: genau ein `published:` mit `8080` beim `gateway`; `http://localhost:8080` zeigt die Anmeldeseite |
+| S2 Verlauf | Drei Nachrichten per `curl.exe` oder `Invoke-RestMethod` in Raum A senden, dann Namen eingeben und Raum A wählen: älteste oben, mit Absender und Uhrzeit |
+| S3 Zwei Fenster | «Anna» und «Bernd» in Raum A, je drei Nachrichten: jede steht im anderen Fenster nach höchstens 2 s, genau einmal; eigene rechts blau mit «Du», fremde links grau |
+| S4 Raumwechsel | Drittes Fenster in Raum B: nichts aus A. Wechsel nach A ohne Neuladen: Verlauf von A da, neue Nachrichten live |
+| S5 Neustart | `docker compose restart chat-service`: Hinweis «Verbindung getrennt», selbst neu verbunden, zwei in der Zwischenzeit gesendete Nachrichten erscheinen einmal |
+| S6 Randfälle | `<img src=x onerror=alert(1)>` erscheint als Text ohne Dialog; 2000 Zeichen ohne Leerzeichen brechen um; leere Nachricht lässt sich nicht senden |
+| S7 Dienst aus | `docker compose stop chat-service`, senden: Fehlermeldung, Text bleibt im Feld; nach `docker compose start chat-service` geht dieselbe Nachricht durch |
+| S8 Code und Repo | Kommentar über jeder Funktion und jedem Modul (Test `comment-rules.test.js`); `git ls-files .env web-ui/node_modules` ist leer; dieses README beschreibt den Start |
+
+Zusätzlich: `.\scripts\pruefe-gateway.ps1` prüft das Gateway (sechs Punkte), und `.\scripts\pruefe-live-zustellung.ps1` läuft unverändert weiter (Bewertung 2).
 
 ### Aufbau
 
