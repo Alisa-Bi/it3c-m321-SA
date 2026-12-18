@@ -253,7 +253,9 @@ git push origin main
 **Commit-Message:** `feat(web-ui): Verbindung nach Abbruch selbst wiederherstellen ohne Doppelte`
 
 **Geprüft und korrigiert:**
--
+- Tests laufen grün (130 Tests, 0 Fehler, davon 11 neu in `reconnect.test.js`): kein doppelter Eintrag nach dem Abbruch, Wartezeiten 1, 2, 4, 8, 10 Sekunden, Rückkehr zu 1 Sekunde nach einem Erfolg, 400 und 409 laden den Verlauf neu und verbinden ohne Header, `leave()` löst keine Neuverbindung aus, der Hinweis erscheint auch bei stillem Ende.
+- Im Browser geprüft: Nach `docker compose restart chat-service` zeigt das Fenster den Hinweis, verbindet sich selbst neu und zeigt die in der Zwischenzeit gesendeten Nachrichten (S5).
+- Ergänzt gegenüber dem Auftrag: Die Wartezeiten und die Warte-Funktion sind als Parameter einstellbar (`reconnectDelaysMs`, `sleepImpl`), damit die Tests nicht echt warten müssen. Die Warte-Funktion endet sofort, wenn die Person den Raum verlässt.
 
 ---
 
@@ -272,7 +274,8 @@ git push origin main
 **Commit-Message:** `fix(web-ui): Layout bei langen Wörtern und schmalen Fenstern`
 
 **Geprüft und korrigiert:**
--
+- Tests laufen grün (135 Tests, 0 Fehler, davon 5 neu in `layout.test.js`): 2000 Zeichen ohne Leerzeichen stehen vollständig in der Blase, `<img src=x onerror=alert(1)>` bleibt Text ohne `img`-Element, `style.css` enthält `overflow-wrap: anywhere`, `min-width: 0` und `overflow-x: hidden`, die Regel für schmale Fenster ist da, die Höhe des Eingabefelds ist auf 130 Pixel begrenzt.
+- Ergänzt gegenüber dem Auftrag: Die Kopfzeile bricht bei schmalen Fenstern um (`flex-wrap`), und ein langer Name bricht um. Der Chat-Bildschirm nutzt `100dvh`, damit er auch auf Geräten mit einblendbarer Adressleiste die Fensterhöhe füllt. Das Eingabefeld wächst per kleiner Funktion `growInput` bis fünf Zeilen, weil ein reines CSS-Verfahren (`field-sizing`) nicht in jedem Browser geht. Bei höchstens 480 Pixel Breite sind die Ränder kleiner und die Blasen 90 % breit.
 
 ---
 

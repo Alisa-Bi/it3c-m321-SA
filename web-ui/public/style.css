@@ -84,7 +84,8 @@ button:disabled {
 .chat-header {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
   padding: 0.75rem 1rem;
   background: #ffffff;
   border-bottom: 1px solid #d5d9e0;
@@ -95,9 +96,12 @@ button:disabled {
   font-size: 1.25rem;
 }
 
+/* Der eigene Name kann lang sein: Er bricht um, statt die Kopfzeile zu sprengen. */
 .user-name {
+  min-width: 0;
   margin-left: auto;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 /* Chat-Bildschirm: Kopfzeile oben, Hinweiszeile, darunter die Liste, die den restlichen Platz fuellt. */
@@ -105,6 +109,7 @@ button:disabled {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
 }
 
 /* Hinweiszeile ueber der Liste (zum Beispiel "Verlauf wird geladen ..."). */
@@ -165,6 +170,21 @@ button:disabled {
   opacity: 0.75;
 }
 
+/* Schmale Fenster (zum Beispiel 360 Pixel): weniger Rand, breitere Blasen. */
+@media (max-width: 480px) {
+  .message-list {
+    padding: 0.5rem;
+  }
+
+  .chat-message {
+    max-width: 90%;
+  }
+
+  .composer {
+    padding: 0.5rem 0.5rem 0;
+  }
+}
+
 /* Eingabezeile unten: grosses Textfeld und der Knopf "Senden" daneben. */
 .composer {
   display: flex;
@@ -182,6 +202,8 @@ button:disabled {
   border: 1px solid #aab2bd;
   border-radius: 0.375rem;
   resize: none;
+  max-height: 130px;
+  overflow-y: auto;
 }
 
 /* Fehlerzeile unter der Eingabe. */

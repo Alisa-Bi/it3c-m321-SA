@@ -78,3 +78,14 @@ export async function submitMessage(elements, identity, fetchImpl) {
   }
   return true;
 }
+
+// Hoechstens so viele Pixel hoch darf das Eingabefeld werden (etwa fuenf Zeilen). Darueber scrollt es.
+const INPUT_MAX_HEIGHT_PIXELS = 130;
+
+// Passt die Hoehe des Eingabefelds an den Text an: Es waechst mit dem Text bis zur Obergrenze und scrollt danach.
+// Erst wird die Hoehe zurueckgesetzt, damit das Feld auch wieder schrumpft, wenn Text geloescht wird.
+export function growInput(inputElement) {
+  inputElement.style.height = 'auto';
+  const wantedHeight = Math.min(inputElement.scrollHeight, INPUT_MAX_HEIGHT_PIXELS);
+  inputElement.style.height = wantedHeight + 'px';
+}

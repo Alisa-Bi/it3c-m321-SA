@@ -10,7 +10,7 @@ import { validateName, saveIdentity, loadIdentity, clearIdentity } from './ident
 import { MessageStore } from './message-store.js';
 import { renderMessageList, isNearBottom } from './render.js';
 import { joinRoom } from './connection.js';
-import { validateContent, updateSendButton, showSendError, submitMessage } from './composer.js';
+import { validateContent, updateSendButton, showSendError, submitMessage, growInput } from './composer.js';
 
 // So weit (in Pixeln) darf die Liste vom unteren Rand entfernt sein, damit sie bei einer neuen
 // Nachricht weiter nach unten scrollt.
@@ -168,6 +168,7 @@ async function trySend(app) {
   } finally {
     app.isSending = false;
     updateSendButton(inputElement, buttonElement);
+    growInput(inputElement);
     inputElement.focus();
   }
 }
@@ -189,6 +190,7 @@ function wireComposer(app) {
   inputElement.addEventListener('input', function () {
     updateSendButton(inputElement, buttonElement);
     showSendError(errorElement, '');
+    growInput(inputElement);
   });
 
   // Enter allein sendet. Shift+Enter bleibt eine neue Zeile. Waehrend eine Eingabemethode (zum Beispiel
