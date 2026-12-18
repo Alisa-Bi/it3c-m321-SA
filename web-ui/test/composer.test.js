@@ -111,7 +111,7 @@ test('submitMessage: Erfolg leert das Feld und sendet die richtigen Daten', asyn
   assert.equal(fakeFetch.calls[0].url, '/api/messages');
   assert.equal(fakeFetch.calls[0].options.method, 'POST');
   const sentBody = JSON.parse(fakeFetch.calls[0].options.body);
-  assert.deepEqual(sentBody, { roomId: IDENTITY.roomId, senderId: 'sender-anna', senderName: 'Anna', content: 'Hallo Welt' });
+  assert.deepEqual(sentBody, { roomId: IDENTITY.roomId, senderId: 'sender-anna.gruen', senderName: 'Anna', content: 'Hallo Welt' });
 });
 
 // Hat die Person waehrend des Sendens weitergetippt, bleibt der neue Text stehen.

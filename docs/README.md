@@ -137,12 +137,13 @@ Danach `http://localhost:8080` in Chrome öffnen. Es wird nichts weiter installi
 
 ### Ausprobieren: zwei Fenster
 
-1. Fenster 1 öffnen, Namen **Anna** eingeben, **Raum A** wählen, «Beitreten».
+1. Fenster 1 öffnen, Namen **Anna** eingeben, **Raum A** wählen, «Ab in den Chat».
 2. Ein zweites Fenster öffnen (ein neuer Tab geht auch, jedes Fenster und jeder Tab hat seine eigene Identität), Namen **Bernd** eingeben, ebenfalls **Raum A** wählen.
-3. In einem Fenster eine Nachricht schreiben und mit `Enter` senden (`Shift+Enter` macht eine neue Zeile). Sie erscheint im anderen Fenster ohne Neuladen. Eigene Nachrichten stehen rechts in Blau, fremde links in Grau.
+3. In einem Fenster eine Nachricht schreiben und mit `Enter` senden (`Shift+Enter` macht eine neue Zeile). Sie erscheint im anderen Fenster ohne Neuladen. Eigene Nachrichten stehen rechts in Blau, fremde links in Grün.
 4. Raum wechseln: Auswahl oben in der Kopfzeile. Nachrichten bleiben im jeweiligen Raum.
+5. Beim Anmelden und in der Kopfzeile lassen sich ein Profilbild (nur beim Anmelden) und ein Hintergrund wählen. Das Profilbild sehen alle Fenster neben deinen Nachrichten. Der Hintergrund gilt für deinen Browser. Die Bildquellen stehen in `web-ui/public/img/CREDITS.txt`.
 
-Zum Prüfen der Verbindungsabbrüche: `docker compose restart chat-service` (die Seite meldet «Verbindung getrennt» und verbindet selbst neu) und `docker compose stop chat-service` / `docker compose start chat-service` (Senden meldet einen Fehler, der Text bleibt im Eingabefeld).
+Zum Prüfen der Verbindungsabbrüche: `docker compose restart chat-service` (die Seite meldet «Verbindung getrennt» und verbindet selbst neu) und `docker compose stop chat-service` / `docker compose start chat-service` («Abschicken» meldet einen Fehler, der Text bleibt im Eingabefeld).
 
 ### Tests
 
@@ -164,7 +165,7 @@ Plan, [`docs/plan-chat-oberflaeche.md`](docs/plan-chat-oberflaeche.md), Schritt 
 |---|---|
 | S1 Start | `docker compose config`: genau ein `published:` mit `8080` beim `gateway`; `http://localhost:8080` zeigt die Anmeldeseite |
 | S2 Verlauf | Drei Nachrichten per `curl.exe` oder `Invoke-RestMethod` in Raum A senden, dann Namen eingeben und Raum A wählen: älteste oben, mit Absender und Uhrzeit |
-| S3 Zwei Fenster | «Anna» und «Bernd» in Raum A, je drei Nachrichten: jede steht im anderen Fenster nach höchstens 2 s, genau einmal; eigene rechts blau mit «Du», fremde links grau |
+| S3 Zwei Fenster | «Anna» und «Bernd» in Raum A, je drei Nachrichten: jede steht im anderen Fenster nach höchstens 2 s, genau einmal; eigene rechts blau mit «Du», fremde links grün |
 | S4 Raumwechsel | Drittes Fenster in Raum B: nichts aus A. Wechsel nach A ohne Neuladen: Verlauf von A da, neue Nachrichten live |
 | S5 Neustart | `docker compose restart chat-service`: Hinweis «Verbindung getrennt», selbst neu verbunden, zwei in der Zwischenzeit gesendete Nachrichten erscheinen einmal |
 | S6 Randfälle | `<img src=x onerror=alert(1)>` erscheint als Text ohne Dialog; 2000 Zeichen ohne Leerzeichen brechen um; leere Nachricht lässt sich nicht senden |
@@ -177,7 +178,7 @@ Zusätzlich: `.\scripts\pruefe-gateway.ps1` prüft das Gateway (sechs Punkte), u
 
 | Ordner | Inhalt |
 |---|---|
-| `web-ui/public/` | die Seite: `index.html`, `style.css`, `js/` |
+| `web-ui/public/` | die Seite: `index.html`, `style.css`, `js/`, `img/` (Profilbilder und Hintergründe), `fonts/` |
 | `web-ui/test/` | Tests der Seite |
 | `gateway/` | nginx-Konfiguration und Dockerfile |
 

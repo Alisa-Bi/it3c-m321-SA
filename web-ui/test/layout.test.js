@@ -28,7 +28,7 @@ test('Layout: img-Text wird als Text angezeigt und nicht als Element', function 
   const doc = new JSDOM('<!DOCTYPE html><body></body>').window.document;
   const attack = '<img src=x onerror=alert(1)>';
   const element = renderMessage(doc, makeMessage(attack), 'anderer');
-  assert.equal(element.querySelector('img'), null);
+  assert.equal(element.querySelector('.message-text img'), null);
   assert.equal(element.querySelector('.message-text').textContent, attack);
 });
 

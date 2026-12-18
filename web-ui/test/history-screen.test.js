@@ -75,7 +75,7 @@ test('Verlauf: HTML in einer Nachricht aus dem Verlauf bleibt Text (S6)', async 
 
   const page = await joinRoomA(fetchImpl);
 
-  assert.equal(page.doc.querySelectorAll('img').length, 0);
+  assert.equal(page.doc.querySelectorAll('.message-text img').length, 0);
   assert.equal(page.doc.querySelector('#message-list .message-text').textContent, attack);
 });
 

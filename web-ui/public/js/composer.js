@@ -5,6 +5,7 @@
 // Die Funktionen bekommen die Elemente als Parameter, damit sie sich ohne Browser testen lassen.
 
 import { sendMessage } from './api.js';
+import { buildSenderId } from './avatars.js';
 
 // So viele Bytes (UTF-8) darf eine Nachricht hoechstens haben. Der Wert entspricht CHAT_MAX_CONTENT_BYTES
 // im chat-service (Standard 4096). Ein Umlaut braucht zwei Bytes, ein Emoji vier.
@@ -59,7 +60,7 @@ export async function submitMessage(elements, identity, fetchImpl) {
 
   const message = {
     roomId: identity.roomId,
-    senderId: identity.senderId,
+    senderId: buildSenderId(identity.senderId, identity.avatar),
     senderName: identity.name,
     content: check.text,
   };

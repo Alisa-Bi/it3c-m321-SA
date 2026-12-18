@@ -1,13 +1,16 @@
-// Wer bin ich? Dieses Modul merkt sich Name, Raum und eine zufaellige senderId im sessionStorage.
+// Wer bin ich? Dieses Modul merkt sich Name, Raum, Icon und eine zufaellige senderId im sessionStorage.
 // Der sessionStorage gilt nur fuer ein Fenster oder einen Tab. Zwei Fenster sind deshalb zwei
 // verschiedene Personen, auch wenn sie denselben Namen waehlen (docs/spec-chat-oberflaeche.md, 5.1).
 // Der Speicher wird als Parameter uebergeben. So laesst sich das Modul ohne Browser testen, und beim
 // Import wird noch nichts angefasst.
 
+import { findAvatarById, DEFAULT_AVATAR_ID } from './avatars.js';
+
 // Die Schluessel, unter denen die Werte im Speicher liegen.
 const KEY_NAME = 'chat.name';
 const KEY_ROOM_ID = 'chat.roomId';
 const KEY_SENDER_ID = 'chat.senderId';
+const KEY_AVATAR = 'chat.avatar';
 
 // Laenge des Namens in Zeichen (nach trim): mindestens 1, hoechstens 30.
 const NAME_MIN_LENGTH = 1;
@@ -34,11 +37,15 @@ export function validateName(rawName) {
   return { valid: true, name: trimmedName, message: '' };
 }
 
-// Speichert Name und Raum. Die senderId wird nur beim ersten Mal erzeugt und bleibt danach gleich,
-// damit eigene Nachrichten auch nach einem Neuladen als eigene erkannt werden.
-export function saveIdentity(storage, name, roomId) {
+// Speichert Name, Raum und (wenn angegeben) das Icon. Die senderId wird nur beim ersten Mal erzeugt und
+// bleibt danach gleich, damit eigene Nachrichten auch nach einem Neuladen als eigene erkannt werden. Ohne
+// Icon bleibt das bisherige erhalten (zum Beispiel beim Raumwechsel).
+export function saveIdentity(storage, name, roomId, avatarId) {
   storage.setItem(KEY_NAME, name);
   storage.setItem(KEY_ROOM_ID, roomId);
+  if (avatarId !== undefined) {
+    storage.setItem(KEY_AVATAR, avatarId);
+  }
 
   const existingSenderId = storage.getItem(KEY_SENDER_ID);
   if (existingSenderId === null) {
@@ -57,7 +64,9 @@ export function loadIdentity(storage) {
   if (somethingMissing) {
     return null;
   }
-  return { name: name, roomId: roomId, senderId: senderId };
+  const savedAvatarId = storage.getItem(KEY_AVATAR);
+  const avatarId = findAvatarById(savedAvatarId) === null ? DEFAULT_AVATAR_ID : savedAvatarId;
+  return { name: name, roomId: roomId, senderId: senderId, avatar: avatarId };
 }
 
 // Loescht alles (Verlassen). Beim naechsten Beitreten entsteht eine neue senderId.
@@ -65,4 +74,5 @@ export function clearIdentity(storage) {
   storage.removeItem(KEY_NAME);
   storage.removeItem(KEY_ROOM_ID);
   storage.removeItem(KEY_SENDER_ID);
+  storage.removeItem(KEY_AVATAR);
 }

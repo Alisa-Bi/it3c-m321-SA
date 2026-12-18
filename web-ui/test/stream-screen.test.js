@@ -84,7 +84,7 @@ test('Strom: leerer Raum verbindet ohne Last-Event-ID', async function () {
   assert.equal('Last-Event-ID' in server.streamCalls[0].options.headers, false);
 });
 
-// S3: Eine fremde Nachricht erscheint live (ohne Neuladen), links und grau mit Namen.
+// S3: Eine fremde Nachricht erscheint live (ohne Neuladen), links und gruen mit Namen.
 test('Strom: fremde Nachricht erscheint live als "other"', async function () {
   const server = createServer([]);
   const page = await joinRoom(server, ROOM_A);
@@ -140,7 +140,7 @@ test('Strom: HTML in einer Nachricht aus dem Strom bleibt Text (S6)', async func
   const attack = '<img src=x onerror=alert(1)>';
   server.stream.push(eventText(makeMessage('n-1', 'mallory-id', 'Mallory', attack, 1766090000)));
   await letEventsArrive();
-  assert.equal(page.doc.querySelectorAll('img').length, 0);
+  assert.equal(page.doc.querySelectorAll('.message-text img').length, 0);
   assert.deepEqual(shownTexts(page), [attack]);
 });
 

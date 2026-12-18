@@ -1,0 +1,21 @@
+Bildquellen der Hintergruende und Profilbilder (Stand: 18.12.2026)
+
+Alle Bilder ausser dem Park stammen von https://frutigeraeroarchive.org/wallpapers (Sammlung von Frutiger-Aero-
+Bildern). Die Urheber der einzelnen Bilder sind dort nicht angegeben. Die Bilder werden nur fuer dieses Projekt
+(eine Schulaufgabe) genutzt und nach Abschluss des Projekts geloescht. Sie sind nicht zur Weitergabe gedacht.
+
+backgrounds/park.jpg
+  Quelle: Unsplash, Datei "firli-s-WRkf-oCmf9w-unsplash" (Unsplash-Lizenz). Auf 1920 Pixel verkleinert.
+
+backgrounds/schmetterling.jpg, kraniche.jpg, welt.jpg
+  Quelle: frutigeraeroarchive.org/wallpapers (Dateien "asadal_stock_4", "asadal_stock_5", "asadal_stock_69").
+
+backgrounds/huegel.jpg, wiese.jpg
+  Quelle: frutigeraeroarchive.org/wallpapers (Dateien "foregrounds_19", "foregrounds_135", "skyboxes_3").
+  huegel.jpg ist aus zwei Bildern zusammengesetzt.
+
+avatars/gruen.png, orange.png, pink.png, blatt.png, fisch.png, stern.png, wiese.png, blase.png
+  Quelle: frutigeraeroarchive.org/wallpapers (Dateien "grean", "oean", "pean", "morelef", "fih", ein Stern, eine
+  Gras-Blase und "bubbles_9"). Verkleinert auf 96 x 96 Pixel.
+
+Schrift Open Sans: siehe web-ui/public/fonts/LICENSE-OpenSans-OFL.txt (SIL Open Font License).

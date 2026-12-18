@@ -11,6 +11,8 @@ import { MessageStore } from './message-store.js';
 import { renderMessageList, isNearBottom } from './render.js';
 import { joinRoom } from './connection.js';
 import { validateContent, updateSendButton, showSendError, submitMessage, growInput } from './composer.js';
+import { AVATARS, DEFAULT_AVATAR_ID } from './avatars.js';
+import { BACKGROUNDS, loadBackground, saveBackground } from './backgrounds.js';
 
 // So weit (in Pixeln) darf die Liste vom unteren Rand entfernt sein, damit sie bei einer neuen
 // Nachricht weiter nach unten scrollt.
@@ -37,6 +39,87 @@ function fillRoomSelect(doc, selectId) {
   }
 }
 
+// Baut die Auswahl der Icons im Anmeldeformular: je Icon ein Auswahlknopf (radio) mit dem Bild. Das
+// Standard-Icon ist vorgewaehlt. Namen und Bilder kommen aus der festen Liste in avatars.js.
+function fillAvatarPicker(doc) {
+  const picker = doc.getElementById('avatar-picker');
+  for (let i = 0; i < AVATARS.length; i++) {
+    const avatar = AVATARS[i];
+
+    const label = doc.createElement('label');
+    label.className = 'avatar-option';
+    label.setAttribute('title', avatar.name);
+
+    const radio = doc.createElement('input');
+    radio.setAttribute('type', 'radio');
+    radio.setAttribute('name', 'avatar');
+    radio.value = avatar.id;
+    radio.checked = avatar.id === DEFAULT_AVATAR_ID;
+
+    const image = doc.createElement('img');
+    image.setAttribute('src', 'img/avatars/' + avatar.file);
+    image.setAttribute('alt', avatar.name);
+    image.setAttribute('width', '48');
+    image.setAttribute('height', '48');
+
+    label.appendChild(radio);
+    label.appendChild(image);
+    picker.appendChild(label);
+  }
+}
+
+// Gibt die id des gewaehlten Icons zurueck (oder das Standard-Icon, falls keins gewaehlt ist).
+function readChosenAvatarId(doc) {
+  const chosenRadio = doc.querySelector('input[name="avatar"]:checked');
+  if (chosenRadio === null) {
+    return DEFAULT_AVATAR_ID;
+  }
+  return chosenRadio.value;
+}
+
+// Fuellt eine Auswahl der Hintergruende (beim Anmelden und in der Kopfzeile) aus der festen Liste.
+function fillBackgroundSelect(doc, selectId) {
+  const backgroundSelect = doc.getElementById(selectId);
+  for (let i = 0; i < BACKGROUNDS.length; i++) {
+    const background = BACKGROUNDS[i];
+    const option = doc.createElement('option');
+    option.value = background.id;
+    option.textContent = background.name;
+    backgroundSelect.appendChild(option);
+  }
+}
+
+// Zeigt einen Hintergrund (Attribut am body, das style.css auswertet), stellt beide Auswahlen darauf ein und
+// merkt ihn sich.
+function applyBackground(app, backgroundId) {
+  app.doc.body.setAttribute('data-background', backgroundId);
+  app.doc.getElementById('background-select').value = backgroundId;
+  app.doc.getElementById('background-switch').value = backgroundId;
+  try {
+    saveBackground(app.backgroundStorage, backgroundId);
+  } catch (error) {
+    // Der Speicher verweigert das Schreiben: Der Hintergrund gilt dann nur bis zum Neuladen.
+  }
+}
+
+// Der Speicher fuer den Hintergrund. Im Browser ist das localStorage. Fehlt er oder wirft er einen Fehler
+// (zum Beispiel bei gesperrtem Speicher), gilt ein Speicher im Arbeitsspeicher: Die Wahl gilt dann nur bis zum
+// Neuladen, die Seite funktioniert aber.
+function chooseBackgroundStorage(settings) {
+  if (settings.backgroundStorage !== undefined) {
+    return settings.backgroundStorage;
+  }
+  const values = new Map();
+  return {
+    getItem: function (key) {
+      return values.has(key) ? values.get(key) : null;
+    },
+    setItem: function (key, value) {
+      values.set(key, value);
+    },
+  };
+}
+
 // Zeigt eine Fehlermeldung im Anmeldeformular (leerer Text entfernt sie).
 function showLoginMessage(doc, text) {
   doc.getElementById('login-message').textContent = text;
@@ -44,8 +127,33 @@ function showLoginMessage(doc, text) {
 
 // Zeigt einen Hinweis ueber der Nachrichtenliste, zum Beispiel "Verlauf wird geladen ...". Ein leerer
 // Text entfernt den Hinweis.
-function showChatNotice(doc, text) {
-  doc.getElementById('chat-notice').textContent = text;
+function showChatNotice(app, text) {
+  app.doc.getElementById('chat-notice').textContent = text;
+  updateEmptyHint(app);
+}
+
+// Zeigt "Noch keiner da, schreib was!" nur, solange der Raum leer ist und kein anderer Hinweis
+// (Laden, Fehler, Verbindung getrennt) darueber steht.
+function updateEmptyHint(app) {
+  const roomIsEmpty = app.store.getAll().length === 0;
+  const noticeIsEmpty = app.doc.getElementById('chat-notice').textContent === '';
+  app.doc.getElementById('empty-hint').hidden = !(roomIsEmpty && noticeIsEmpty);
+}
+
+// Merkt sich, welche Nachrichten schon gezeichnet wurden. Eine neue bekommt die Klasse "chat-message-new",
+// die sie sanft einblendet (style.css). Beim Laden des Verlaufs ("animate" falsch) blendet nichts ein.
+function markNewMessages(app, container, animate) {
+  const elements = container.children;
+  for (let i = 0; i < elements.length; i++) {
+    const element = elements[i];
+    const messageId = element.getAttribute('data-message-id');
+    if (!app.drawnIds.has(messageId)) {
+      app.drawnIds.add(messageId);
+      if (animate) {
+        element.classList.add('chat-message-new');
+      }
+    }
+  }
 }
 
 // Zeichnet die Nachrichtenliste neu. Danach steht die Liste unten, wenn "forceBottom" gesetzt ist (beim
@@ -57,6 +165,8 @@ function drawMessages(app, identity, forceBottom) {
   const messages = app.store.getAll();
   const previousScrollTop = container.scrollTop;
   renderMessageList(app.doc, container, messages, identity.senderId);
+  markNewMessages(app, container, !forceBottom);
+  updateEmptyHint(app);
   if (forceBottom || wasNearBottom) {
     container.scrollTop = container.scrollHeight;
   } else {
@@ -77,6 +187,7 @@ function leaveCurrentRoom(app) {
 // Verbindung zu einem anderen Raum wird vorher beendet, damit nie zwei Raeume gleichzeitig laufen.
 function enterRoom(app, identity) {
   leaveCurrentRoom(app);
+  app.drawnIds = new Set();
   app.connection = joinRoom({
     roomId: identity.roomId,
     store: app.store,
@@ -87,7 +198,7 @@ function enterRoom(app, identity) {
       drawMessages(app, identity, forceBottom);
     },
     onNotice: function (text) {
-      showChatNotice(app.doc, text);
+      showChatNotice(app, text);
     },
   });
   app.pendingLoad = app.connection.loaded;
@@ -119,7 +230,7 @@ function handleJoin(app) {
   }
 
   showLoginMessage(app.doc, '');
-  saveIdentity(app.storage, check.name, roomSelect.value);
+  saveIdentity(app.storage, check.name, roomSelect.value, readChosenAvatarId(app.doc));
   const identity = loadIdentity(app.storage);
   showChat(app, identity);
 }
@@ -134,7 +245,7 @@ function handleRoomSwitch(app) {
     return;
   }
 
-  saveIdentity(app.storage, oldIdentity.name, newRoomId);
+  saveIdentity(app.storage, oldIdentity.name, newRoomId, oldIdentity.avatar);
   const newIdentity = loadIdentity(app.storage);
   showSendError(app.doc.getElementById('send-error'), '');
   showChat(app, newIdentity);
@@ -213,7 +324,7 @@ function handleLeave(app) {
   clearIdentity(app.storage);
   app.doc.getElementById('name-input').value = '';
   showLoginMessage(app.doc, '');
-  showChatNotice(app.doc, '');
+  showChatNotice(app, '');
   app.doc.getElementById('message-input').value = '';
   showSendError(app.doc.getElementById('send-error'), '');
   updateSendButton(app.doc.getElementById('message-input'), app.doc.getElementById('send-button'));
@@ -230,7 +341,9 @@ export function startApp(doc, storage, fetchImpl, settings) {
     storage: storage,
     fetchImpl: fetchImpl,
     settings: settings === undefined ? {} : settings,
+    backgroundStorage: null,
     store: new MessageStore(),
+    drawnIds: new Set(),
     connection: null,
     pendingLoad: Promise.resolve(),
     pendingStream: Promise.resolve(),
@@ -238,8 +351,19 @@ export function startApp(doc, storage, fetchImpl, settings) {
     pendingSend: Promise.resolve(),
   };
 
+  app.backgroundStorage = chooseBackgroundStorage(app.settings);
   fillRoomSelect(doc, 'room-select');
   fillRoomSelect(doc, 'room-switch');
+  fillAvatarPicker(doc);
+  fillBackgroundSelect(doc, 'background-select');
+  fillBackgroundSelect(doc, 'background-switch');
+  applyBackground(app, loadBackground(app.backgroundStorage));
+  const backgroundSelectIds = ['background-select', 'background-switch'];
+  for (let i = 0; i < backgroundSelectIds.length; i++) {
+    doc.getElementById(backgroundSelectIds[i]).addEventListener('change', function (event) {
+      applyBackground(app, event.target.value);
+    });
+  }
   wireComposer(app);
 
   const loginForm = doc.getElementById('login-form');
@@ -281,8 +405,18 @@ export function startApp(doc, storage, fetchImpl, settings) {
   };
 }
 
+// Gibt den localStorage des Browsers zurueck, oder undefined, wenn der Browser den Zugriff verweigert
+// (dann gilt ein Speicher im Arbeitsspeicher, siehe chooseBackgroundStorage).
+function findBrowserLocalStorage() {
+  try {
+    return window.localStorage;
+  } catch (error) {
+    return undefined;
+  }
+}
+
 // Im Browser gibt es "document": dann startet die Seite sofort. In Tests (ohne Browser) passiert beim
 // Import nichts, der Test ruft startApp selbst auf.
 if (typeof document !== 'undefined') {
-  startApp(document, window.sessionStorage);
+  startApp(document, window.sessionStorage, undefined, { backgroundStorage: findBrowserLocalStorage() });
 }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Chat</title>
+  <title>Schawarma Farm</title>
   <link rel="stylesheet" href="style.css">
   <script type="module" src="js/main.js"></script>
 </head>
@@ -11,15 +11,23 @@
 
   <!-- Bildschirm 1: Anmelden (Name und Raum waehlen). Sichtbar, solange niemand beigetreten ist. -->
   <main id="login-screen" class="screen">
-    <h1>Chat</h1>
+    <h1>Schawarma Farm</h1>
     <form id="login-form" class="card" novalidate>
-      <label for="name-input">Dein Name</label>
+      <label for="name-input">Hallo! Wie heißt du?</label>
       <input id="name-input" name="name" type="text" autocomplete="off" autofocus>
 
-      <label for="room-select">Raum</label>
+      <label for="room-select">In welchen Raum?</label>
       <select id="room-select" name="room"></select>
 
-      <button id="join-button" type="submit">Beitreten</button>
+      <!-- Die Icons werden von main.js eingefuellt (fillAvatarPicker). Das erste ist vorgewaehlt. -->
+      <fieldset class="avatar-picker" id="avatar-picker">
+        <legend>Dein Bild</legend>
+      </fieldset>
+
+      <label for="background-select">Hintergrund</label>
+      <select id="background-select" aria-label="Hintergrund"></select>
+
+      <button id="join-button" type="submit">Ab in den Chat</button>
       <p id="login-message" class="message" role="alert"></p>
     </form>
   </main>
@@ -29,16 +37,19 @@
     <header class="chat-header">
       <h1 id="chat-room-name"></h1>
       <select id="room-switch" aria-label="Raum wechseln"></select>
+      <select id="background-switch" aria-label="Hintergrund wechseln"></select>
       <span id="chat-user-name" class="user-name"></span>
       <button id="leave-button" type="button">Verlassen</button>
     </header>
     <p id="chat-notice" class="message notice" role="status"></p>
+    <!-- Steht nur da, solange der Raum leer ist (siehe updateEmptyHint in main.js). -->
+    <p id="empty-hint" class="empty-hint" hidden>Noch keiner da, schreib was!</p>
     <div id="message-list" class="message-list" aria-live="polite"></div>
 
     <!-- Eingabe: Enter sendet, Shift+Enter macht eine neue Zeile. -->
     <form id="composer-form" class="composer" novalidate>
-      <textarea id="message-input" rows="2" placeholder="Nachricht schreiben ..." aria-label="Nachricht"></textarea>
-      <button id="send-button" type="submit" disabled>Senden</button>
+      <textarea id="message-input" rows="2" placeholder="Schreib was ..." aria-label="Nachricht"></textarea>
+      <button id="send-button" type="submit" disabled>Abschicken</button>
     </form>
     <p id="send-error" class="message send-error" role="alert"></p>
   </main>

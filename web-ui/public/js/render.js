@@ -4,18 +4,31 @@
 // und fuehrt nichts aus. Das Modul bekommt das Dokument als Parameter, damit es sich ohne Browser testen laesst.
 
 import { parseSentAt, formatTime } from './time.js';
+import { parseSenderId, chooseAvatarForSender } from './avatars.js';
 
 // Der Name, der bei eigenen Nachrichten statt des eigenen Namens steht.
 const OWN_SENDER_LABEL = 'Du';
 
-// Baut das Element einer Nachricht. Eigene (gleiche senderId) bekommen die Klasse "own" und stehen
+// Baut das Element einer Nachricht: Das Icon des Absenders und daneben die Blase mit Name, Text und Uhrzeit.
+// Eigene (gleiche senderId, ohne das angehaengte Icon verglichen) bekommen die Klasse "own" und stehen
 // rechts, fremde "other" und stehen links. Die Klassen legen nur das Aussehen fest (style.css).
 export function renderMessage(doc, message, ownSenderId) {
-  const isOwn = message.senderId === ownSenderId;
+  const isOwn = parseSenderId(message.senderId).baseId === ownSenderId;
 
   const messageElement = doc.createElement('article');
   messageElement.className = isOwn ? 'chat-message own' : 'chat-message other';
   messageElement.setAttribute('data-message-id', String(message.id));
+
+  const avatar = chooseAvatarForSender(message.senderId);
+  const avatarElement = doc.createElement('img');
+  avatarElement.className = 'message-avatar';
+  avatarElement.setAttribute('src', 'img/avatars/' + avatar.file);
+  avatarElement.setAttribute('alt', '');
+  avatarElement.setAttribute('width', '40');
+  avatarElement.setAttribute('height', '40');
+
+  const bodyElement = doc.createElement('div');
+  bodyElement.className = 'message-body';
 
   const senderElement = doc.createElement('div');
   senderElement.className = 'message-sender';
@@ -31,9 +44,11 @@ export function renderMessage(doc, message, ownSenderId) {
   const sentAtDate = parseSentAt(message.sentAt);
   timeElement.textContent = formatTime(sentAtDate);
 
-  messageElement.appendChild(senderElement);
-  messageElement.appendChild(textElement);
-  messageElement.appendChild(timeElement);
+  bodyElement.appendChild(senderElement);
+  bodyElement.appendChild(textElement);
+  bodyElement.appendChild(timeElement);
+  messageElement.appendChild(avatarElement);
+  messageElement.appendChild(bodyElement);
   return messageElement;
 }
 

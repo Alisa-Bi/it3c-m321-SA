@@ -28,7 +28,7 @@ test('S6: HTML in einer Nachricht erscheint als Text, nicht als Element', functi
 
   renderMessageList(doc, container, [message], OWN_ID);
 
-  assert.equal(doc.querySelectorAll('img').length, 0);
+  assert.equal(doc.querySelectorAll('.message-text img').length, 0);
   const textElement = container.querySelector('.message-text');
   assert.equal(textElement.textContent, attack);
   assert.equal(textElement.children.length, 0);

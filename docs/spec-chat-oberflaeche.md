@@ -172,14 +172,14 @@ location /api/           { return 404; }
 |  Dein Name:   [ Anna________________ ]     |
 |  Raum:        [ Raum A            v ]      |
 |                                            |
-|               [   Beitreten   ]            |
+|               [ Ab in den Chat ]            |
 |  (Meldung bei Fehler)                      |
 +--------------------------------------------+
 ```
 
-- **Name:** Pflicht, nach `trim()` 1 bis 30 Zeichen. Sonst bleibt «Beitreten» ohne Wirkung und eine Meldung erklärt warum.
+- **Name:** Pflicht, nach `trim()` 1 bis 30 Zeichen. Sonst bleibt «Ab in den Chat» ohne Wirkung und eine Meldung erklärt warum.
 - **Raum:** Auswahl aus der festen Liste. Räume sind `Raum A` (`00000000-0000-4000-8000-00000000000a`) und `Raum B` (`00000000-0000-4000-8000-00000000000b`). Die Liste steht in `rooms.js`.
-- **Beitreten** merkt sich den Namen in `sessionStorage` (pro Fenster, nicht fürs ganze Browser-Profil) und wechselt in den Chat. Ein Neuladen der Seite führt direkt wieder in den Chat desselben Raums.
+- **Ab in den Chat** merkt sich den Namen in `sessionStorage` (pro Fenster, nicht fürs ganze Browser-Profil) und wechselt in den Chat. Ein Neuladen der Seite führt direkt wieder in den Chat desselben Raums.
 - **Identität:** Beim ersten Beitreten erzeugt die Seite eine zufällige `senderId` (UUID) und legt sie in `sessionStorage`. Sie unterscheidet eigene und fremde Nachrichten. Der Name allein genügt nicht, weil zwei Fenster denselben Namen wählen könnten. Zwei Fenster haben getrennte `sessionStorage` und damit verschiedene `senderId`.
 
 ### 5.2 Bildschirm «Chat»
@@ -206,8 +206,8 @@ location /api/           { return 404; }
 - **Kopfzeile:** Raumname, Raumauswahl zum Wechseln ohne Neuladen, eigener Name, «Verlassen» (zurück zum Anmelden, beendet den Strom, löscht `sessionStorage`).
 - **Nachrichtenliste:** älteste oben, neueste unten. Beim Eintreffen scrollt die Liste nach unten, **ausser** die Person hat nach oben gescrollt (mehr als 80 px vom unteren Rand): dann bleibt die Position. Es werden höchstens die letzten 500 Nachrichten gehalten.
 - **Nachricht:** Absender (bei fremden Nachrichten), Text, Uhrzeit (`HH:MM`, lokale Zeit des Browsers).
-- **Eigene und fremde auf einen Blick:** Eigene stehen rechts, farbig hinterlegt (blau), mit dem Absender «Du». Fremde stehen links, grau hinterlegt, mit dem Namen des Absenders. Massgebend ist die `senderId`.
-- **Eingabe:** mehrzeiliges Feld. `Enter` sendet, `Shift+Enter` macht eine neue Zeile. «Senden» ist ausgegraut, solange das Feld leer ist oder nur Leerzeichen enthält.
+- **Eigene und fremde auf einen Blick:** Eigene stehen rechts, farbig hinterlegt (blau), mit dem Absender «Du». Fremde stehen links, grün hinterlegt, mit dem Namen des Absenders. Massgebend ist die `senderId`.
+- **Eingabe:** mehrzeiliges Feld. `Enter` sendet, `Shift+Enter` macht eine neue Zeile. «Abschicken» ist ausgegraut, solange das Feld leer ist oder nur Leerzeichen enthält.
 - **Meldungen:** eine Zeile für Verbindungszustand (oben) und eine für Sendefehler (unten). Beide verschwinden von selbst, sobald der Fehler behoben ist.
 
 ### 5.3 Die Szenarien und ihre Begründung
@@ -215,11 +215,11 @@ location /api/           { return 404; }
 | Nr | Was die Seite tut | Warum |
 |---|---|---|
 | **S1** | `docker compose up -d --build` baut `gateway` (und Bestehendes). `http://localhost:8080` zeigt den Bildschirm «Anmelden». Nur der `gateway` hat `ports: "8080:80"`. | Nur ein offener Port, wie in `PLANUNG.md`. Seite und Schnittstelle am selben Ursprung. |
-| **S2** | Nach «Beitreten» holt die Seite `GET /api/messages?roomId=…&limit=50`, zeigt die Nachrichten älteste oben mit Absender und Uhrzeit, öffnet dann den Strom (Abschnitt 3.3). | Verlauf zuerst, damit beim Öffnen des Stroms schon eine `id` für `Last-Event-ID` bekannt ist. |
+| **S2** | Nach «Ab in den Chat» holt die Seite `GET /api/messages?roomId=…&limit=50`, zeigt die Nachrichten älteste oben mit Absender und Uhrzeit, öffnet dann den Strom (Abschnitt 3.3). | Verlauf zuerst, damit beim Öffnen des Stroms schon eine `id` für `Last-Event-ID` bekannt ist. |
 | **S3** | Eigene Nachricht: `POST`, Feld leeren, Anzeige erst über den Strom (spätestens nach 2 s, in der Praxis nach Millisekunden). Fremde Nachricht: Anzeige über den Strom. Doppelte `id` werden verworfen. Eigene und fremde sind verschieden gestaltet (Abschnitt 5.2). | Keine vorab angezeigte Nachricht, damit nichts doppelt erscheint (Abschnitt 3.3). Die 2 s sind grosszügig: In Bewertung 2 war jede Nachricht beim Client, sobald das Senden zu Ende war (Szenario S5). |
 | **S4** | Raumwechsel in der Kopfzeile: laufende Verbindung beenden, Liste leeren, Verlauf des neuen Raums laden, neuen Strom öffnen. Ereignisse der alten Verbindung werden ignoriert (jede Verbindung trägt eine fortlaufende Nummer, die Seite beachtet nur die aktuelle). | Eine späte Nachricht aus dem alten Strom darf nicht im neuen Raum landen. Der `chat-service` trennt Räume bereits, die Seite darf sie nicht vermischen. |
 | **S5** | Strom bricht ab: Hinweis «Verbindung getrennt, verbinde neu …», Neuverbindung mit Wartezeit (Abschnitt 4.3) und `Last-Event-ID`. Danach holt der Server das Verpasste nach, die `id`-Menge verhindert Doppelte. Bei `409` oder `400` wird der Verlauf neu geladen und ohne Header verbunden. Hinweis verschwindet bei Erfolg. | `docker compose restart chat-service` leert den Ringbuffer. Der Cursor liegt dann nur in PostgreSQL. Fehlt er dort noch (Batch-Verzögerung), hilft der Verlauf. |
-| **S6** | Fremder Text wird mit `textContent` eingesetzt (Abschnitt 3.4): `<img src=x onerror=alert(1)>` steht als Text da. Langer Text ohne Leerzeichen: CSS `overflow-wrap: anywhere` und `min-width: 0` an der Blase und ihren Eltern, Liste mit `overflow-x: hidden`. Leere Nachricht: «Senden» ausgegraut, `Enter` ohne Wirkung. | Drei getrennte Schutzschichten gegen HTML-Einschleusung. Das lange Wort sprengt sonst die Breite von Flex-Elementen. |
+| **S6** | Fremder Text wird mit `textContent` eingesetzt (Abschnitt 3.4): `<img src=x onerror=alert(1)>` steht als Text da. Langer Text ohne Leerzeichen: CSS `overflow-wrap: anywhere` und `min-width: 0` an der Blase und ihren Eltern, Liste mit `overflow-x: hidden`. Leere Nachricht: «Abschicken» ausgegraut, `Enter` ohne Wirkung. | Drei getrennte Schutzschichten gegen HTML-Einschleusung. Das lange Wort sprengt sonst die Breite von Flex-Elementen. |
 | **S7** | `POST` scheitert (Netzwerkfehler oder ≥ 500): Meldung «Senden fehlgeschlagen: Der Chat-Server ist nicht erreichbar. Dein Text bleibt erhalten.», Text bleibt im Feld, Senden bleibt möglich. Bei `400` mit Grund (zu lang, leer). Nach dem Start geht dieselbe Nachricht durch. | Verständlich heisst: sagt, was passiert ist und was die Person tun kann. Der Text geht nie verloren. |
 | **S8** | Kommentar über jeder Funktion und jedem Modul. Namen in ganzen Wörtern. README: Start, Test, Stand. `.env` und `node_modules` stehen in `.gitignore` und nicht im Repo. | Regeln aus `CLAUDE.md`, sinngemäss für JavaScript. |
 
@@ -227,7 +227,7 @@ location /api/           { return 404; }
 
 **Im Pflichtteil gibt es keine Extras.** Die Szenarien S1 bis S8 haben Vorrang, und kein Extra darf eines davon stören. Als Reserve sind drei Extras beschrieben, die den Nachrichtenvertrag nicht ändern (6.1 bis 6.3). Sie sind rein Sache der Seite im jeweiligen Fenster. Gebaut wird davon nur, was der Plan als Schritt führt und die Abnahme besteht.
 
-**Stand der Extras: keine gebaut.**
+**Stand der Extras: Smileys, blinkender Tab und Ton sind nicht gebaut. Gebaut ist nur das Aussehen mit Profilbildern und wählbaren Hintergründen (6.5).**
 
 Anstupsen, «schreibt gerade …», Status und eigene Schrift sind bewusst nicht vorgesehen (6.4).
 
@@ -251,9 +251,19 @@ Der Tab-Titel zeigt `(3) Neue Nachrichten`, solange das Fenster im Hintergrund i
 
 Ein kurzer Ton (zwei Töne mit der Web Audio API erzeugt, keine Audiodatei) bei einer fremden Nachricht, wenn das Fenster im Hintergrund ist.
 
-**Warum erst nach einer Benutzeraktion?** Chrome erlaubt Ton erst, nachdem die Person die Seite bedient hat. Die Seite erzeugt den Audio-Kontext beim Klick auf «Beitreten» (das ist die Benutzeraktion). Nach einem Neuladen der Seite ist der Kontext zunächst gesperrt: Der Ton setzt wieder ein, sobald die Person irgendwo klickt oder tippt.
+**Warum erst nach einer Benutzeraktion?** Chrome erlaubt Ton erst, nachdem die Person die Seite bedient hat. Die Seite erzeugt den Audio-Kontext beim Klick auf «Ab in den Chat» (das ist die Benutzeraktion). Nach einem Neuladen der Seite ist der Kontext zunächst gesperrt: Der Ton setzt wieder ein, sobald die Person irgendwo klickt oder tippt.
 
 **Am Vertrag:** nichts.
+
+### 6.5 Aussehen: Frutiger Aero, Profilbilder und Hintergründe (gebaut)
+
+Auf Wunsch der Person gestaltet im Stil von «Frutiger Aero» (um 2008): glänzende Knöpfe, milchiges Glas mit hellem Rand, aquablaue eigene und grüne fremde Nachrichten, schwebende Flächen für Kopfzeile, Liste und Eingabe. Die Zuständigkeit bleibt bei der Seite, die Szenarien S1 bis S8 ändern sich nicht.
+
+**Profilbilder.** Beim Anmelden wählt die Person eines von acht Icons (`avatars.js`). Damit alle Fenster dasselbe sehen, hängt die Seite das Icon an die `senderId`: `<uuid>.<icon>`, zum Beispiel `0b0f…-fisch`. Am Server und in der Datenbank ändert sich nichts, denn die `senderId` ist dort ein freier Text bis 255 Zeichen (`VARCHAR(255)`). Zur Erkennung eigener Nachrichten vergleicht die Seite nur den Teil vor dem letzten Punkt, und nur dann, wenn dahinter ein bekanntes Icon steht. Nachrichten ohne Icon (zum Beispiel per `curl`) bekommen ein Icon, das sich aus der `senderId` ergibt, damit derselbe Absender immer dasselbe Icon hat. Die Wahl gilt pro Fenster (`sessionStorage`) und bleibt beim Raumwechsel erhalten. Das ist die einzige Stelle, an der die Seite den Inhalt eines Feldes im Vertrag (4.1) um eine Konvention ergänzt. Eine Abweichung davon ändert nur das angezeigte Icon, sonst nichts.
+
+**Hintergründe.** Die Person wählt beim Anmelden oder in der Kopfzeile einen von sieben Hintergründen (`backgrounds.js`). Die Wahl gilt für den ganzen Browser (`localStorage`). Die Bilder liegen im Ordner `img/backgrounds`, auf höchstens 1920 Pixel Breite verkleinert, und werden vom `gateway` ausgeliefert, damit die Content-Security-Policy (`img-src 'self'`) unverändert bleibt. Sie füllen das Fenster (`cover`) und werden am Rand abgeschnitten, nie gestreckt.
+
+**Bildquellen.** Bis auf den Park (Unsplash) stammen die Bilder von `frutigeraeroarchive.org/wallpapers`. Sie werden nur für dieses Projekt genutzt und danach gelöscht. Die Quellen stehen in `web-ui/public/img/CREDITS.txt`.
 
 ### 6.4 Bewusst nicht gebaut
 
@@ -279,10 +289,10 @@ Jeweils mit dem Handgriff, der sie prüft. Gemessen wird im aktuellen Chrome, au
 |---|---|---|
 | **S1** | `docker compose config` ausgeben und nach `published` suchen. `http://localhost:8080` öffnen. | genau ein `published:` mit Wert `"8080"`, und zwar beim Dienst `gateway`; die Anmeldeseite erscheint |
 | **S2** | Mit curl in Raum A drei Nachrichten senden, dann im Browser Namen eingeben und Raum A wählen. | alle drei stehen da, älteste oben, jede mit Absendername und Uhrzeit `HH:MM` |
-| **S3** | Zwei Fenster, Namen «Anna» und «Bernd», beide in Raum A. In jedem Fenster drei Nachrichten senden. | jede Nachricht steht im anderen Fenster innerhalb von 2 s, ohne Neuladen, genau einmal (6 Nachrichten in beiden Fenstern); eigene rechts blau mit «Du», fremde links grau mit Name |
+| **S3** | Zwei Fenster, Namen «Anna» und «Bernd», beide in Raum A. In jedem Fenster drei Nachrichten senden. | jede Nachricht steht im anderen Fenster innerhalb von 2 s, ohne Neuladen, genau einmal (6 Nachrichten in beiden Fenstern); eigene rechts blau mit «Du», fremde links grün mit Name |
 | **S4** | Drittes Fenster in Raum B. Nachricht in A senden. Fenster 3 wechselt nach A. | in B erscheint nichts aus A; nach dem Wechsel stehen die Nachrichten von A da, und eine neue Nachricht aus Fenster 1 erscheint live |
 | **S5** | `docker compose restart chat-service`. Während des Neustarts Hinweis beobachten. Danach aus Fenster 2 zwei Nachrichten senden, sobald das Senden wieder geht. | Fenster 1 zeigt den Hinweis «Verbindung getrennt», verbindet selbst neu, zeigt danach die zwei Nachrichten, keine doppelt, ohne Neuladen |
-| **S6** | Drei Nachrichten senden: `<img src=x onerror=alert(1)>`, 2000 Zeichen `a` ohne Leerzeichen, leer. | erste steht als Text da, kein Dialog; zweite bricht um, kein waagerechter Rollbalken; bei der leeren ist «Senden» ausgegraut und `Enter` tut nichts |
+| **S6** | Drei Nachrichten senden: `<img src=x onerror=alert(1)>`, 2000 Zeichen `a` ohne Leerzeichen, leer. | erste steht als Text da, kein Dialog; zweite bricht um, kein waagerechter Rollbalken; bei der leeren ist «Abschicken» ausgegraut und `Enter` tut nichts |
 | **S7** | `docker compose stop chat-service`. Nachricht senden. `docker compose start chat-service`. Nochmals senden. | Fehlermeldung, Text bleibt im Feld; nach dem Start geht dieselbe Nachricht durch |
 | **S8** | Quelltext von `web-ui/public/js` und README lesen. `git ls-files .env web-ui/node_modules`. | Kommentar über jeder Funktion und jedem Modul; README beschreibt den Start; `git ls-files` ist leer |
 

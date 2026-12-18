@@ -1,4 +1,24 @@
-/* Gestaltung der Chat-Seite. Bewusst schlicht: ein Farbton fuer Eigenes, ein Grau fuer Fremdes. */
+/* Gestaltung der Chat-Seite im Stil von Frutiger Aero (um 2008): Himmel-Verlauf im Hintergrund, glaenzende
+   Knoepfe und Blasen mit hellem Streifen in der oberen Haelfte, wenig gerundete Ecken. Eigene Nachrichten sind
+   blau, fremde gruen. Die Farben stehen bei den Regeln, damit man sie leicht aendern kann. */
+
+/* Die Schrift Open Sans (SIL Open Font License, siehe fonts/LICENSE-OpenSans-OFL.txt) liegt im Ordner fonts
+   und wird vom gateway mit ausgeliefert, damit keine fremde Adresse noetig ist. */
+@font-face {
+  font-family: "Open Sans";
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url("fonts/open-sans-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Open Sans";
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  src: url("fonts/open-sans-latin-700-normal.woff2") format("woff2");
+}
 
 /* Das Attribut "hidden" soll immer gewinnen, auch wenn ein anderer Block "display" setzt. */
 [hidden] {
@@ -9,15 +29,123 @@
   box-sizing: border-box;
 }
 
+/* Hintergrund: Himmel oben, ein Hauch von Gras unten. Er bleibt beim Scrollen stehen. */
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  min-height: 100vh;
+  font-family: "Open Sans", "Segoe UI", Tahoma, sans-serif;
   font-size: 16px;
-  color: #1f2933;
-  background: #f3f4f6;
+  color: #0b3a5b;
+  background: linear-gradient(to bottom, #5cbdf1 0%, #9bdaf7 28%, #cfeffb 62%, #dff7ee 100%) fixed;
 }
 
-/* Anmelden: eine Karte in der Mitte des Fensters. */
+/* Dekoration im Hintergrund. Beide Flaechen liegen fest hinter dem Inhalt und fangen keine Mausklicks ab.
+   "before": weiche Lichtflecken (Sonnenglanz oben links, ein Schimmer rechts, ein blaugruener Hauch unten).
+   "after": ein heller, durchscheinender Schwung wie bei den Hintergruenden von Windows Vista. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 45% 40% at 8% 0%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0) 100%),
+    radial-gradient(ellipse 35% 30% at 92% 22%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 100%),
+    radial-gradient(ellipse 60% 40% at 70% 100%, rgba(120, 225, 190, 0.5), rgba(120, 225, 190, 0) 100%);
+}
+
+body::after {
+  content: "";
+  position: fixed;
+  left: -10%;
+  right: -10%;
+  bottom: -35vh;
+  height: 75vh;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 50% 50% 0 0;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.08) 45%, rgba(255, 255, 255, 0) 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.85);
+}
+
+/* Beide Bildschirme liegen ueber der Dekoration. */
+#login-screen,
+#chat-screen {
+  position: relative;
+  z-index: 1;
+}
+
+/* Waehlbare Hintergruende. Jedes Bild fuellt das Fenster ("cover") und wird nur am Rand abgeschnitten, nie
+   gestreckt. Es bleibt beim Scrollen stehen. Ein heller Schleier haelt die Schrift lesbar. Die Dekoration
+   des Standard-Hintergrunds (Lichtflecken, Bogen) entfaellt bei einem Bild. */
+body[data-background="park"] { --bg-image: url("img/backgrounds/park.jpg"); }
+body[data-background="schmetterling"] { --bg-image: url("img/backgrounds/schmetterling.jpg"); }
+body[data-background="kraniche"] { --bg-image: url("img/backgrounds/kraniche.jpg"); }
+body[data-background="welt"] { --bg-image: url("img/backgrounds/welt.jpg"); }
+body[data-background="huegel"] { --bg-image: url("img/backgrounds/huegel.jpg"); }
+body[data-background="wiese"] { --bg-image: url("img/backgrounds/wiese.jpg"); }
+
+body[data-background]:not([data-background="verlauf"]) {
+  background: linear-gradient(rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.1)), var(--bg-image) center / cover no-repeat fixed;
+}
+
+body[data-background]:not([data-background="verlauf"])::before,
+body[data-background]:not([data-background="verlauf"])::after {
+  display: none;
+}
+
+/* Auswahl des Icons beim Anmelden: kleine Glasfelder, das gewaehlte leuchtet. Der Auswahlknopf selbst ist
+   unsichtbar, bleibt aber mit der Tastatur bedienbar. */
+.avatar-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.avatar-picker legend {
+  padding: 0;
+  margin-bottom: 0.25rem;
+  font-weight: 700;
+}
+
+.avatar-option {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+
+.avatar-option input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.avatar-option img {
+  display: block;
+  padding: 3px;
+  background: rgba(255, 255, 255, 0.45);
+  border: 2px solid transparent;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+.avatar-option input:checked + img {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: #1fa2e8;
+  box-shadow: 0 0 8px 2px rgba(40, 170, 240, 0.75);
+}
+
+.avatar-option input:focus-visible + img {
+  outline: 2px solid #0a65a0;
+  outline-offset: 2px;
+}
+
+/* Anmelden: eine Glas-Karte in der Mitte des Fensters. */
 #login-screen {
   max-width: 24rem;
   margin: 0 auto;
@@ -27,6 +155,8 @@ body {
 #login-screen h1 {
   margin: 0 0 1rem;
   text-align: center;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 60, 110, 0.8), 0 0 14px rgba(10, 100, 170, 0.8);
 }
 
 .card {
@@ -34,39 +164,64 @@ body {
   flex-direction: column;
   gap: 0.5rem;
   padding: 1.5rem;
-  background: #ffffff;
-  border: 1px solid #d5d9e0;
-  border-radius: 0.5rem;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0.3) 45%, rgba(255, 255, 255, 0.5) 46%, rgba(255, 255, 255, 0.32) 100%);
+  -webkit-backdrop-filter: blur(10px) saturate(140%) brightness(112%);
+  backdrop-filter: blur(10px) saturate(140%) brightness(112%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 4px;
+  box-shadow: 0 8px 24px rgba(10, 100, 160, 0.3), inset 0 0 0 1px rgba(90, 185, 235, 0.55);
 }
 
 label {
-  font-weight: 600;
+  font-weight: 700;
 }
 
 input,
 select,
-button {
+textarea {
   font: inherit;
   padding: 0.5rem 0.75rem;
-  border: 1px solid #aab2bd;
-  border-radius: 0.375rem;
+  color: #0b3a5b;
+  background: #ffffff;
+  border: 1px solid #7bb8d9;
+  border-radius: 3px;
+  box-shadow: inset 0 1px 3px rgba(10, 80, 130, 0.25);
 }
 
+/* Glaenzende Knoepfe: oben ein heller Streifen (halbe Hoehe), darunter der Farbverlauf. */
 button {
+  font: inherit;
+  font-weight: 700;
+  padding: 0.5rem 1rem;
   color: #ffffff;
-  background: #2563eb;
-  border-color: #2563eb;
+  text-shadow: 0 -1px 1px rgba(0, 60, 100, 0.55);
+  background-image:
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0.15) 50%, rgba(255, 255, 255, 0) 51%),
+    linear-gradient(to bottom, #2fa8e8, #0e7cc4);
+  border: 1px solid #0a65a0;
+  border-radius: 4px;
+  box-shadow: 0 1px 3px rgba(0, 40, 80, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.7);
   cursor: pointer;
 }
 
 button:hover {
-  background: #1d4ed8;
+  filter: brightness(1.12);
+}
+
+button:active {
+  filter: brightness(0.92);
 }
 
 button:disabled {
-  background: #9ca3af;
-  border-color: #9ca3af;
+  color: #6b8396;
+  text-shadow: 0 1px 0 #ffffff;
+  background-image:
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.7) 0%, rgba(255, 255, 255, 0.2) 50%, rgba(255, 255, 255, 0) 51%),
+    linear-gradient(to bottom, #d3dde4, #b6c4cf);
+  border-color: #9fb1bf;
+  box-shadow: none;
   cursor: not-allowed;
+  filter: none;
 }
 
 #join-button {
@@ -80,15 +235,23 @@ button:disabled {
   color: #b91c1c;
 }
 
-/* Chat: Kopfzeile mit Raumname, eigenem Namen und "Verlassen". */
+/* Chat: Kopfzeile mit Raumname, eigenem Namen und "Verlassen". Verlauf von hellem zu kraeftigem Blau, oben ein
+   Glanzstreifen. */
 .chat-header {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.5rem 1rem;
-  padding: 0.75rem 1rem;
-  background: #ffffff;
-  border-bottom: 1px solid #d5d9e0;
+  padding: 0.6rem 1rem;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 50, 90, 0.6);
+  border-radius: 8px;
+  background-image:
+    linear-gradient(115deg, rgba(255, 255, 255, 0.3) 0 38%, rgba(255, 255, 255, 0) 39%),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.12) 50%, rgba(255, 255, 255, 0) 51%),
+    linear-gradient(to bottom, #4cc0f2, #1783cf 70%, #26b5a4);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 6px 18px rgba(10, 80, 130, 0.35), inset 0 0 0 1px rgba(10, 101, 160, 0.5);
 }
 
 .chat-header h1 {
@@ -100,7 +263,7 @@ button:disabled {
 .user-name {
   min-width: 0;
   margin-left: auto;
-  font-weight: 600;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 
@@ -108,14 +271,30 @@ button:disabled {
 #chat-screen {
   display: flex;
   flex-direction: column;
+  gap: 0.5rem;
   height: 100vh;
   height: 100dvh;
+  padding: 0.75rem;
 }
 
 /* Hinweiszeile ueber der Liste (zum Beispiel "Verlauf wird geladen ..."). */
 .notice {
   padding: 0 1rem;
-  color: #92400e;
+  color: #a14b00;
+}
+
+/* Leere Hinweis- und Fehlerzeilen nehmen keinen Platz weg, damit die Flaechen eng beieinander stehen. */
+.notice:empty,
+.send-error:empty {
+  display: none;
+}
+
+/* Der Hinweis in einem leeren Raum. */
+.empty-hint {
+  margin: 1rem;
+  text-align: center;
+  font-style: italic;
+  color: #3b7da6;
 }
 
 /* Die Nachrichtenliste hat ihre eigene Rollleiste. "min-height: 0" erlaubt dem Feld, kleiner als sein
@@ -127,36 +306,122 @@ button:disabled {
   flex: 1;
   min-height: 0;
   padding: 1rem;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.18) 45%, rgba(255, 255, 255, 0.3) 100%);
+  -webkit-backdrop-filter: blur(10px) saturate(140%) brightness(112%);
+  backdrop-filter: blur(10px) saturate(140%) brightness(112%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(10, 100, 160, 0.25), inset 0 0 0 1px rgba(90, 185, 235, 0.45);
   overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #4aaee6 rgba(255, 255, 255, 0.45);
 }
 
-/* Eine Nachricht. "min-width: 0" und "overflow-wrap: anywhere" brechen auch sehr lange Woerter ohne
-   Leerzeichen um, damit das Layout heil bleibt. */
+/* Die Rollleiste (der Balken rechts neben den Nachrichten): schmal und blau glaenzend wie ein Knopf.
+   Die "webkit"-Regeln gelten fuer aeltere Chrome-Versionen, "scrollbar-color" fuer Firefox und neues Chrome. */
+.message-list::-webkit-scrollbar {
+  width: 12px;
+}
+
+.message-list::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.45);
+  border-left: 1px solid #a9d9f2;
+}
+
+.message-list::-webkit-scrollbar-thumb {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.1) 50%, rgba(255, 255, 255, 0) 51%),
+    linear-gradient(to right, #4cbdf2, #1783cf);
+  border: 1px solid #0a65a0;
+  border-radius: 3px;
+}
+
+/* Eine Nachricht ist eine Zeile: das Icon des Absenders und daneben die Blase. Eigene stehen rechts (Zeile
+   umgedreht), fremde links. "min-width: 0" und "overflow-wrap: anywhere" brechen auch sehr lange Woerter
+   ohne Leerzeichen um, damit das Layout heil bleibt. */
 .chat-message {
-  max-width: 75%;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  max-width: 80%;
+  min-width: 0;
+}
+
+.chat-message.own {
+  align-self: flex-end;
+  flex-direction: row-reverse;
+}
+
+.chat-message.other {
+  align-self: flex-start;
+}
+
+/* Das Icon: feste Groesse, nie gestreckt, mit weichem Schatten. */
+.message-avatar {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(0, 50, 90, 0.45));
+}
+
+/* Die Blase: Glas mit hellem Rand und Glanz in der oberen Haelfte. */
+.message-body {
   min-width: 0;
   padding: 0.5rem 0.75rem;
-  border-radius: 0.75rem;
+  border-radius: 8px;
   overflow-wrap: anywhere;
 }
 
-/* Eigene Nachrichten: rechts, blau. */
-.chat-message.own {
-  align-self: flex-end;
-  color: #ffffff;
-  background: #2563eb;
+/* Eine neue Nachricht blendet kurz ein und rutscht ein Stueck nach oben. */
+.chat-message-new {
+  animation: message-in 0.3s ease-out;
 }
 
-/* Fremde Nachrichten: links, grau. */
-.chat-message.other {
-  align-self: flex-start;
-  background: #e5e7eb;
+@keyframes message-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Wer keine Bewegung moechte (Einstellung des Systems), sieht die Nachricht sofort. */
+@media (prefers-reduced-motion: reduce) {
+  .chat-message-new {
+    animation: none;
+  }
+}
+
+/* Eigene Nachrichten: aquablaues Glas. */
+.chat-message.own .message-body {
+  color: #ffffff;
+  text-shadow: 0 -1px 1px rgba(0, 50, 100, 0.45);
+  background-image:
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.12) 50%, rgba(255, 255, 255, 0) 51%),
+    linear-gradient(to bottom, rgba(45, 172, 242, 0.95), rgba(12, 108, 198, 0.96));
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow: 0 0 0 1px rgba(8, 90, 160, 0.6), 0 4px 10px rgba(0, 60, 120, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+/* Fremde Nachrichten: frisches gruenes Glas. */
+.chat-message.other .message-body {
+  color: #0f3d0a;
+  background-image:
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.65) 0%, rgba(255, 255, 255, 0.15) 50%, rgba(255, 255, 255, 0) 51%),
+    linear-gradient(to bottom, rgba(205, 247, 176, 0.95), rgba(140, 220, 100, 0.95));
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 0 1px rgba(80, 175, 55, 0.6), 0 4px 10px rgba(20, 90, 30, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.75);
 }
 
 .message-sender {
   font-size: 0.85rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 /* "pre-wrap" zeigt Zeilenumbrueche der Nachricht an und bricht trotzdem um. */
@@ -167,7 +432,7 @@ button:disabled {
 .message-time {
   font-size: 0.75rem;
   text-align: right;
-  opacity: 0.75;
+  opacity: 0.8;
 }
 
 /* Schmale Fenster (zum Beispiel 360 Pixel): weniger Rand, breitere Blasen. */
@@ -177,30 +442,34 @@ button:disabled {
   }
 
   .chat-message {
-    max-width: 90%;
+    max-width: 94%;
   }
 
   .composer {
-    padding: 0.5rem 0.5rem 0;
+    padding: 0.4rem;
+  }
+
+  #chat-screen {
+    padding: 0.4rem;
   }
 }
 
-/* Eingabezeile unten: grosses Textfeld und der Knopf "Senden" daneben. */
+/* Eingabezeile unten: grosses Textfeld und der Knopf "Abschicken" daneben. */
 .composer {
   display: flex;
   gap: 0.5rem;
-  padding: 0.75rem 1rem 0;
-  background: #ffffff;
-  border-top: 1px solid #d5d9e0;
+  padding: 0.6rem 0.75rem;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.38));
+  -webkit-backdrop-filter: blur(10px) saturate(140%) brightness(112%);
+  backdrop-filter: blur(10px) saturate(140%) brightness(112%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(10, 100, 160, 0.25), inset 0 0 0 1px rgba(90, 185, 235, 0.45);
 }
 
 .composer textarea {
   flex: 1;
   min-width: 0;
-  font: inherit;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid #aab2bd;
-  border-radius: 0.375rem;
   resize: none;
   max-height: 130px;
   overflow-y: auto;
@@ -208,6 +477,5 @@ button:disabled {
 
 /* Fehlerzeile unter der Eingabe. */
 .send-error {
-  padding: 0 1rem 0.5rem;
-  background: #ffffff;
+  padding: 0 0.25rem;
 }
