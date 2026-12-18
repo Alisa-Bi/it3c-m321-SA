@@ -137,7 +137,11 @@ git push origin main
 **Commit-Message:** `feat(web-ui): Anmeldebildschirm und Test-Werkzeug hinzufügen`
 
 **Geprüft und korrigiert:**
--
+- `docker compose --profile test run --rm web-ui-test` läuft grün (19 Tests, 0 Fehler). Im Browser unter `http://localhost:8080`: Namen eingeben, Raum wählen, «Beitreten», Neuladen bleibt im Chat, «Verlassen» führt zurück, leerer Name zeigt eine Meldung.
+- Korrigiert gegenüber dem Auftrag: Das Dockerfile nutzt `npm ci` mit einer mitgelieferten `package-lock.json` statt `npm install`, damit auf jedem Rechner genau dieselbe `jsdom`-Version (31.3.0) installiert wird. Der Testbefehl lautet `node --test "test/*.test.js"` (in `package.json` als `npm test`), weil Node 22 ein Verzeichnis als Argument nicht mehr durchsucht.
+- Ergänzt gegenüber dem Auftrag: Die Funktion `startApp(doc, storage)` bekommt Dokument und Speicher als Parameter. Dadurch lässt sich der Anmeldebildschirm mit jsdom testen (Test `login-screen.test.js`: sichtbar, leerer Name, Beitritt, Neuladen, Verlassen, kein Inline-Code in `index.html`). Zusätzlich gibt es einen «Verlassen»-Knopf im Chat-Bildschirm, weil `clearIdentity` sonst nirgends benutzt würde.
+- Beim Ausprobieren im Browser kam «404 Not Found» auf `http://localhost:8080/`. Ursache war ein Fehler aus Schritt 2: `try_files $uri =404` findet für `/` nur ein Verzeichnis und antwortet 404. Dateien wie `/js/main.js` gingen. Das Prüfskript hat es nicht bemerkt, weil es bei `/` nur die Header prüfte, und die stehen dank `always` auch auf einer 404-Antwort. Korrigiert mit `try_files $uri $uri/ =404`, und das Skript prüft jetzt zusätzlich Status 200 und eine HTML-Seite. Der Fix steht in einem eigenen Commit (`fix(gateway): …`).
+- Lehre daraus: Ein Prüfskript muss auch den Statuscode prüfen, nicht nur Header, und eine Seite muss einmal im Browser angesehen werden.
 
 ---
 

@@ -2,9 +2,36 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chat</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="js/main.js"></script>
 </head>
 <body>
-  <p>Chat – gateway läuft</p>
+
+  <!-- Bildschirm 1: Anmelden (Name und Raum waehlen). Sichtbar, solange niemand beigetreten ist. -->
+  <main id="login-screen" class="screen">
+    <h1>Chat</h1>
+    <form id="login-form" class="card" novalidate>
+      <label for="name-input">Dein Name</label>
+      <input id="name-input" name="name" type="text" autocomplete="off" autofocus>
+
+      <label for="room-select">Raum</label>
+      <select id="room-select" name="room"></select>
+
+      <button id="join-button" type="submit">Beitreten</button>
+      <p id="login-message" class="message" role="alert"></p>
+    </form>
+  </main>
+
+  <!-- Bildschirm 2: Chat. Versteckt, bis jemand beigetreten ist. Die Nachrichten kommen in spaeteren Schritten. -->
+  <main id="chat-screen" class="screen" hidden>
+    <header class="chat-header">
+      <h1 id="chat-room-name"></h1>
+      <span id="chat-user-name" class="user-name"></span>
+      <button id="leave-button" type="button">Verlassen</button>
+    </header>
+  </main>
+
 </body>
 </html>

@@ -1,0 +1,12 @@
+{
+  "name": "chat-web-ui",
+  "private": true,
+  "type": "module",
+  "description": "Chat-Oberflaeche. Dieses package.json gibt es nur fuer die Tests, die Seite selbst braucht kein npm.",
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "devDependencies": {
+    "jsdom": "31.3.0"
+  }
+}

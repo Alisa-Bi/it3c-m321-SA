@@ -96,6 +96,15 @@ services:
     networks:
       - chat-net
 
+  # Test-Umgebung der Chat-Seite (Node und jsdom nur im Container). Gehoert zum Profil "test", damit
+  # "docker compose up" ihn nicht startet. Aufruf: docker compose --profile test run --rm web-ui-test
+  web-ui-test:
+    build:
+      context: ./web-ui
+      target: test
+    profiles: ["test"]
+    # Kein "ports:" Eintrag - die Tests brauchen weder Netz noch Port.
+
 networks:
   chat-net:
     driver: bridge
