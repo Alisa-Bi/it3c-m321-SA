@@ -78,17 +78,20 @@ try {
     Write-Host "Pruefung des gateway unter $BaseUrl"
     Write-Host ''
 
-    # --- Vorbereitung: warten, bis der gateway den chat-service erreicht (hoechstens 90 Sekunden) ---
+    # --- Vorbereitung: warten, bis der Stack bereit ist (hoechstens 90 Sekunden) ---
+    # Der gateway antwortet sofort, RabbitMQ braucht nach dem Start aber einige Sekunden. Bis dahin
+    # beantwortet der chat-service das Senden mit 503. Deshalb gilt der Stack erst als bereit, wenn
+    # eine Probe-Nachricht mit 202 angenommen wird.
     $probeRoom = [guid]::NewGuid().ToString()
     $ready = $false
     $deadline = (Get-Date).AddSeconds(90)
     while ((Get-Date) -lt $deadline) {
-        $probe = Get-StatusCode ($BaseUrl + '/api/messages?roomId=' + $probeRoom) @()
-        if ($probe -eq '200') { $ready = $true; break }
-        Start-Sleep -Seconds 2
+        $probe = Send-Message $probeRoom 'Bereitschaftspruefung'
+        if ($probe -eq '202') { $ready = $true; break }
+        Start-Sleep -Seconds 3
     }
     if (-not $ready) {
-        Write-Host 'Der gateway oder der chat-service antwortet nicht mit 200. Laeuft "docker compose up -d --build"?'
+        Write-Host 'Der Stack wird nicht bereit (kein 202 beim Senden). Laeuft "docker compose up -d --build"?'
     }
 
     # --- 1. Nur ein Port ist veroeffentlicht (S1) ---
@@ -117,11 +120,19 @@ try {
     $code = Get-StatusCode ($BaseUrl + '/api/gibtsnicht') @()
     Add-Result 'GET /api/gibtsnicht' 'HTTP 404' ('HTTP ' + $code) ($code -eq '404')
 
-    # --- 5. Die Seite hat die Content-Security-Policy ---
-    $headers = (& curl.exe -s -D - -o NUL --max-time 10 ($BaseUrl + '/')) -join "`n"
-    $hasCsp = $headers -match '(?im)^Content-Security-Policy:\s*default-src ''self'''
+    # --- 5. Die Startseite wird ausgeliefert, mit Sicherheits-Header ---
+    # Der Statuscode wird mitgeprueft: Die Header stehen dank "always" auch auf einer 404-Antwort.
+    $pageFile = Join-Path $workDir 'startseite.html'
+    $headers = (& curl.exe -s -D - -o $pageFile --max-time 10 ($BaseUrl + '/')) -join "`n"
+    $pageStatus = ''
+    if ($headers -match '(?m)^HTTP/\S+\s+(\d{3})') { $pageStatus = $Matches[1] }
+    $pageText = ''
+    if (Test-Path $pageFile) { $pageText = [System.IO.File]::ReadAllText($pageFile) }
+    $pageIsHtml = $pageText -match '(?i)<!DOCTYPE html>'
+    $hasCsp = $headers -match "(?im)^Content-Security-Policy:\s*default-src 'self'"
     $hasNoCache = $headers -match '(?im)^Cache-Control:\s*no-cache'
-    Add-Result 'GET / liefert die Seite mit Sicherheits-Header' 'Content-Security-Policy und Cache-Control: no-cache' ('Content-Security-Policy: {0}, no-cache: {1}' -f $hasCsp, $hasNoCache) ($hasCsp -and $hasNoCache)
+    $measured = ('HTTP {0}, HTML-Seite: {1}, Content-Security-Policy: {2}, no-cache: {3}' -f $pageStatus, $pageIsHtml, $hasCsp, $hasNoCache)
+    Add-Result 'GET / liefert die Startseite' 'HTTP 200, HTML-Seite, Content-Security-Policy und Cache-Control: no-cache' $measured (($pageStatus -eq '200') -and $pageIsHtml -and $hasCsp -and $hasNoCache)
 
     # --- 6. Der Strom wird nicht gepuffert ---
     $streamRoom = [guid]::NewGuid().ToString()
