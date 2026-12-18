@@ -231,7 +231,10 @@ git push origin main
 **Commit-Message:** `feat(web-ui): Raumwechsel ohne Neuladen`
 
 **Geprüft und korrigiert:**
--
+- Tests laufen grün (119 Tests, 0 Fehler, davon 12 neu in `room-switch.test.js`: Verlauf von B mit der Id von B, Strom von A abgebrochen, verspätete Nachricht aus A landet nicht in B, gewählter Raum bleibt nach dem Neuladen, `senderId` bleibt gleich, gleicher Raum nochmals ergibt keine neue Verbindung).
+- Beobachtung beim Prüfen in Raum B: Eine Nachricht kam nur in einem der beiden Fenster live an, im anderen erst nach dem Neuladen. Der Server-Log zeigte keinen Fehler. Später lief alles wieder. Im Log standen mehrere offene Ströme aus früheren Tests, und nach 30 Minuten schloss der Server sie mit `AsyncRequestTimeoutException` (so ist `CHAT_SSE_TIMEOUT` eingestellt). Vermutung, nicht bewiesen: Über HTTP/1.1 öffnet ein Browser pro Adresse nur etwa 6 Verbindungen gleichzeitig, und jeder offene Strom belegt eine. Mit vielen alten Fenstern wartete die neue Verbindung, bis eine frei wurde. Folge für die Abnahme: Vor dem Prüfen alle alten Chat-Fenster schliessen. Dass sich die Seite nach einem Abbruch selbst wieder verbindet, kommt in Schritt 8.
+- Korrigiert gegenüber dem Auftrag: Statt einer fortlaufenden Nummer trägt jede Verbindung ein eigenes Flag `isLeft`, das nach `leave()` gesetzt wird und alles Spätere verwirft. Das tut dasselbe und ist einfacher zu erklären. Der Ablauf «Verlauf laden, Strom öffnen» lag in Schritt 6 noch in `main.js` und steht jetzt in `joinRoom` in `connection.js`, wie es der Auftrag verlangt.
+- Ergänzt gegenüber dem Auftrag: `fetchHistory` nimmt ein `AbortSignal` an, damit ein Wechsel auch eine noch laufende Verlaufsanfrage abbricht.
 
 ---
 

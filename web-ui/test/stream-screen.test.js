@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { JSDOM } from 'jsdom';
 
 import { startApp } from '../public/js/main.js';
-import { createFakeStream, jsonResponse } from './fake-server.js';
+import { createFakeStream, jsonResponse, parkedSleep } from './fake-server.js';
 
 const ROOM_A = '00000000-0000-4000-8000-00000000000a';
 const ROOM_B = '00000000-0000-4000-8000-00000000000b';
@@ -42,7 +42,7 @@ function createServer(history) {
 async function joinRoom(server, roomId) {
   const dom = new JSDOM(indexHtml, { url: 'http://localhost/' });
   const doc = dom.window.document;
-  const handle = startApp(doc, dom.window.sessionStorage, server.fetchImpl);
+  const handle = startApp(doc, dom.window.sessionStorage, server.fetchImpl, { sleepImpl: parkedSleep });
   doc.getElementById('name-input').value = 'Anna';
   doc.getElementById('room-select').value = roomId;
   doc.getElementById('login-form').dispatchEvent(new dom.window.Event('submit', { cancelable: true, bubbles: true }));
@@ -175,17 +175,17 @@ test('Strom: "Verlassen" bricht den Strom ab', async function () {
   assert.equal(page.doc.getElementById('chat-notice').textContent, '');
 });
 
-// Bricht der Strom ohne Absicht ab (Server schliesst), erscheint ein Hinweis.
-test('Strom: Verbindungsabbruch zeigt einen Hinweis', async function () {
+// Bricht der Strom ohne Absicht ab (Server schliesst), erscheint der Hinweis zur Neuverbindung.
+test('Strom: Verbindungsabbruch zeigt den Hinweis zur Neuverbindung', async function () {
   const server = createServer([]);
   const page = await joinRoom(server, ROOM_A);
   server.stream.close();
-  await page.handle.waitForStream();
-  assert.match(page.doc.getElementById('chat-notice').textContent, /Verbindung getrennt/);
+  await letEventsArrive();
+  assert.equal(page.doc.getElementById('chat-notice').textContent, 'Verbindung getrennt, verbinde neu ...');
 });
 
 // Eine Antwort 502 beim Oeffnen des Stroms zeigt ebenfalls den Hinweis.
-test('Strom: Antwort 502 beim Oeffnen zeigt einen Hinweis', async function () {
+test('Strom: Antwort 502 beim Oeffnen zeigt den Hinweis zur Neuverbindung', async function () {
   const fetchImpl = async function (url) {
     if (url.startsWith('/api/stream')) {
       return { status: 502 };
@@ -194,13 +194,13 @@ test('Strom: Antwort 502 beim Oeffnen zeigt einen Hinweis', async function () {
   };
   const dom = new JSDOM(indexHtml, { url: 'http://localhost/' });
   const doc = dom.window.document;
-  const handle = startApp(doc, dom.window.sessionStorage, fetchImpl);
+  const handle = startApp(doc, dom.window.sessionStorage, fetchImpl, { sleepImpl: parkedSleep });
   doc.getElementById('name-input').value = 'Anna';
   doc.getElementById('room-select').value = ROOM_A;
   doc.getElementById('login-form').dispatchEvent(new dom.window.Event('submit', { cancelable: true, bubbles: true }));
   await handle.waitForLoad();
-  await handle.waitForStream();
-  assert.match(doc.getElementById('chat-notice').textContent, /Verbindung getrennt/);
+  await letEventsArrive();
+  assert.equal(doc.getElementById('chat-notice').textContent, 'Verbindung getrennt, verbinde neu ...');
 });
 
 // Scrollen: Steht die Liste unten, scrollt sie bei einer neuen Nachricht mit. Hat die Person nach oben

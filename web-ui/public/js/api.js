@@ -9,14 +9,14 @@ const HISTORY_LIMIT = 50;
 
 // Holt die letzten Nachrichten eines Raums, aelteste zuerst. Bei einem Fehler (kein Netz, Antwort
 // ausser 200, kein JSON-Array) wird ein Error mit einem verstaendlichen deutschen Text geworfen,
-// den die Seite direkt anzeigen kann.
-export async function fetchHistory(roomId, fetchImpl) {
+// den die Seite direkt anzeigen kann. Mit "signal" (ein AbortSignal) laesst sich die Anfrage abbrechen.
+export async function fetchHistory(roomId, fetchImpl, signal) {
   const doFetch = fetchImpl === undefined ? fetch : fetchImpl;
   const url = '/api/messages?roomId=' + encodeURIComponent(roomId) + '&limit=' + HISTORY_LIMIT;
 
   let response;
   try {
-    response = await doFetch(url);
+    response = await doFetch(url, { signal: signal });
   } catch (networkError) {
     throw new Error('Der Verlauf konnte nicht geladen werden: keine Verbindung zum Server.');
   }

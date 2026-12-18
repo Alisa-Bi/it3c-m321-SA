@@ -1,16 +1,20 @@
-// Einstiegspunkt der Seite: verdrahtet die beiden Bildschirme "Anmelden" und "Chat" und laedt beim
-// Betreten eines Raums den Verlauf.
+// Einstiegspunkt der Seite: verdrahtet die beiden Bildschirme "Anmelden" und "Chat". Beim Betreten oder
+// Wechseln eines Raums laedt sie den Verlauf und oeffnet den Live-Strom (der Ablauf steckt in joinRoom,
+// connection.js).
 // Die Funktionen bekommen das Dokument, den Speicher und die fetch-Funktion als Parameter. So kann ein
 // Test sie mit einer simulierten Seite (jsdom) und einem Server-Ersatz aufrufen. Beim Laden im Browser
 // startet die Seite am Dateiende von selbst.
 
 import { ROOMS, findRoomById } from './rooms.js';
 import { validateName, saveIdentity, loadIdentity, clearIdentity } from './identity.js';
-import { fetchHistory } from './api.js';
 import { MessageStore } from './message-store.js';
 import { renderMessageList, isNearBottom } from './render.js';
-import { openStream } from './connection.js';
+import { joinRoom } from './connection.js';
 import { validateContent, updateSendButton, showSendError, submitMessage } from './composer.js';
+
+// So weit (in Pixeln) darf die Liste vom unteren Rand entfernt sein, damit sie bei einer neuen
+// Nachricht weiter nach unten scrollt.
+const STICK_TO_BOTTOM_PIXELS = 80;
 
 // Zeigt genau einen der beiden Bildschirme: "login" oder "chat".
 function showScreen(doc, screenName) {
@@ -20,9 +24,10 @@ function showScreen(doc, screenName) {
   chatScreen.hidden = screenName !== 'chat';
 }
 
-// Fuellt die Raumauswahl aus der festen Raumliste. Der Text kommt per textContent in die Seite.
-function fillRoomSelect(doc) {
-  const roomSelect = doc.getElementById('room-select');
+// Fuellt eine Raumauswahl (beim Anmelden und im Kopf des Chats) aus der festen Raumliste.
+// Der Text kommt per textContent in die Seite.
+function fillRoomSelect(doc, selectId) {
+  const roomSelect = doc.getElementById(selectId);
   for (let i = 0; i < ROOMS.length; i++) {
     const room = ROOMS[i];
     const option = doc.createElement('option');
@@ -43,10 +48,6 @@ function showChatNotice(doc, text) {
   doc.getElementById('chat-notice').textContent = text;
 }
 
-// So weit (in Pixeln) darf die Liste vom unteren Rand entfernt sein, damit sie bei einer neuen
-// Nachricht weiter nach unten scrollt.
-const STICK_TO_BOTTOM_PIXELS = 80;
-
 // Zeichnet die Nachrichtenliste neu. Danach steht die Liste unten, wenn "forceBottom" gesetzt ist (beim
 // Laden des Verlaufs) oder die Person vorher schon (fast) unten war. Hat sie nach oben gescrollt, bleibt
 // die Position stehen.
@@ -63,103 +64,46 @@ function drawMessages(app, identity, forceBottom) {
   }
 }
 
-// Wird fuer jede Nachricht aus dem Strom aufgerufen. Nachrichten eines anderen Raums und bekannte
-// ids (zum Beispiel schon im Verlauf) werden nicht angezeigt. Die Nummer "streamNumber" gehoert zur
-// Verbindung, die die Nachricht geliefert hat: Eine Nachricht einer alten Verbindung wird verworfen.
-function handleStreamMessage(app, identity, streamNumber, message) {
-  if (streamNumber !== app.streamNumber) {
-    return;
-  }
-  if (message.roomId !== identity.roomId) {
-    return;
-  }
-  const wasAdded = app.store.add(message);
-  if (wasAdded) {
-    drawMessages(app, identity, false);
+// Beendet die Verbindung zum aktuellen Raum (falls es eine gibt): Anfragen werden abgebrochen, spaete
+// Nachrichten der alten Verbindung werden verworfen.
+function leaveCurrentRoom(app) {
+  if (app.connection !== null) {
+    app.connection.leave();
+    app.connection = null;
   }
 }
 
-// Beendet die laufende Verbindung zum Strom (falls es eine gibt) und macht ihre Nummer ungueltig.
-function stopStream(app) {
-  app.streamNumber += 1;
-  if (app.streamController !== null) {
-    app.streamController.abort();
-    app.streamController = null;
-  }
-}
-
-// Oeffnet den Strom des Raums. Als Last-Event-ID dient die neueste Nachricht, die die Seite schon hat
-// (aus dem Verlauf), damit der Server nur nachliefert, was dazwischen kam. Bei einem leeren Raum gibt es
-// keine id und die Seite verbindet ohne Header. Die Neuverbindung nach einem Abbruch kommt in Schritt 8.
-function startStream(app, identity) {
-  stopStream(app);
-  const streamNumber = app.streamNumber;
-  const controller = new AbortController();
-  app.streamController = controller;
-
-  const lastEventId = app.store.newestId();
-  const streamPromise = openStream({
+// Betritt den Raum der Identitaet: Verlauf laden, anzeigen, Strom oeffnen. Eine noch bestehende
+// Verbindung zu einem anderen Raum wird vorher beendet, damit nie zwei Raeume gleichzeitig laufen.
+function enterRoom(app, identity) {
+  leaveCurrentRoom(app);
+  app.connection = joinRoom({
     roomId: identity.roomId,
-    lastEventId: lastEventId,
-    signal: controller.signal,
+    store: app.store,
     fetchImpl: app.fetchImpl,
-    onMessage: function (message) {
-      handleStreamMessage(app, identity, streamNumber, message);
+    reconnectDelaysMs: app.settings.reconnectDelaysMs,
+    sleepImpl: app.settings.sleepImpl,
+    onUpdate: function (forceBottom) {
+      drawMessages(app, identity, forceBottom);
+    },
+    onNotice: function (text) {
+      showChatNotice(app.doc, text);
     },
   });
-
-  // Der Strom ist zu Ende: durch einen Fehler (Netz, Antwort 502) oder weil der Server ihn geschlossen hat.
-  // Wurde er mit Absicht beendet (Verlassen), ist die Nummer veraltet und es passiert nichts.
-  function handleStreamEnded() {
-    const wasStoppedOnPurpose = streamNumber !== app.streamNumber;
-    if (wasStoppedOnPurpose) {
-      return;
-    }
-    showChatNotice(app.doc, 'Verbindung getrennt. Lade die Seite neu, um dich wieder zu verbinden.');
-  }
-  app.pendingStream = streamPromise.then(handleStreamEnded, handleStreamEnded);
+  app.pendingLoad = app.connection.loaded;
+  app.pendingStream = app.connection.finished;
 }
 
-// Laedt den Verlauf des Raums, zeigt ihn und oeffnet danach den Strom. Waehrend des Wartens kann die Person "Verlassen" klicken
-// oder einen anderen Raum betreten. Dafuer gibt es die laufende Nummer "loadNumber": Kommt eine Antwort
-// zu einer veralteten Nummer an, wird sie verworfen. So landet nie der Verlauf eines alten Raums in
-// einem neuen.
-async function loadHistory(app, identity) {
-  app.loadNumber += 1;
-  const thisLoadNumber = app.loadNumber;
-
-  app.store.clear();
-  drawMessages(app, identity, true);
-  showChatNotice(app.doc, 'Verlauf wird geladen ...');
-
-  let messages;
-  try {
-    messages = await fetchHistory(identity.roomId, app.fetchImpl);
-  } catch (error) {
-    if (thisLoadNumber === app.loadNumber) {
-      showChatNotice(app.doc, error.message);
-    }
-    return;
-  }
-
-  if (thisLoadNumber !== app.loadNumber) {
-    return;
-  }
-  app.store.addAll(messages);
-  showChatNotice(app.doc, '');
-  drawMessages(app, identity, true);
-  startStream(app, identity);
-}
-
-// Zeigt den Chat-Bildschirm fuer die gespeicherte Identitaet und startet das Laden des Verlaufs.
-// Gibt das Versprechen des Ladens zurueck, auf das ein Test warten kann.
+// Zeigt den Chat-Bildschirm fuer die gespeicherte Identitaet (Raumname, Raumauswahl, eigener Name)
+// und betritt den Raum.
 function showChat(app, identity) {
   const room = findRoomById(identity.roomId);
   const roomName = room === null ? 'Unbekannter Raum' : room.name;
   app.doc.getElementById('chat-room-name').textContent = roomName;
   app.doc.getElementById('chat-user-name').textContent = identity.name;
+  app.doc.getElementById('room-switch').value = identity.roomId;
   showScreen(app.doc, 'chat');
-  app.pendingLoad = loadHistory(app, identity);
+  enterRoom(app, identity);
 }
 
 // Wird beim Klick auf "Beitreten" (oder Enter im Namensfeld) aufgerufen. Ist der Name ungueltig,
@@ -178,6 +122,22 @@ function handleJoin(app) {
   saveIdentity(app.storage, check.name, roomSelect.value);
   const identity = loadIdentity(app.storage);
   showChat(app, identity);
+}
+
+// Wird bei der Wahl eines anderen Raums in der Kopfzeile aufgerufen: neuen Raum speichern (die senderId
+// bleibt gleich, und nach einem Neuladen bleibt man im neuen Raum), alten Verlauf und Strom beenden,
+// den Verlauf des neuen Raums laden und den neuen Strom oeffnen. Es gibt kein Neuladen der Seite.
+function handleRoomSwitch(app) {
+  const newRoomId = app.doc.getElementById('room-switch').value;
+  const oldIdentity = loadIdentity(app.storage);
+  if (oldIdentity === null || oldIdentity.roomId === newRoomId) {
+    return;
+  }
+
+  saveIdentity(app.storage, oldIdentity.name, newRoomId);
+  const newIdentity = loadIdentity(app.storage);
+  showSendError(app.doc.getElementById('send-error'), '');
+  showChat(app, newIdentity);
 }
 
 // Schickt den Text im Eingabefeld ab (Knopf "Senden" oder Enter). Bei leerem Text passiert nichts.
@@ -243,11 +203,10 @@ function wireComposer(app) {
   });
 }
 
-// Wird beim Klick auf "Verlassen" aufgerufen: laufende Ladevorgaenge ungueltig machen, alles
-// vergessen und zurueck zum Anmelden.
+// Wird beim Klick auf "Verlassen" aufgerufen: die Verbindung beenden, alles vergessen und zurueck zum
+// Anmelden.
 function handleLeave(app) {
-  app.loadNumber += 1;
-  stopStream(app);
+  leaveCurrentRoom(app);
   app.store.clear();
   clearIdentity(app.storage);
   app.doc.getElementById('name-input').value = '';
@@ -259,31 +218,37 @@ function handleLeave(app) {
   showScreen(app.doc, 'login');
 }
 
-// Startet die Seite: Raumauswahl fuellen, Knoepfe verdrahten und, falls dieses Fenster schon beigetreten
-// war (Neuladen), direkt den Chat zeigen. "fetchImpl" ist optional (im Browser gilt fetch).
-// Gibt ein Objekt zurueck, mit dem ein Test auf das Ende des Ladens warten kann.
-export function startApp(doc, storage, fetchImpl) {
+// Startet die Seite: Raumauswahlen fuellen, Knoepfe verdrahten und, falls dieses Fenster schon beigetreten
+// war (Neuladen), direkt den Chat im gespeicherten Raum zeigen. "fetchImpl" ist optional (im Browser gilt
+// fetch). "settings" ist ebenfalls optional und nur fuer Tests: Wartezeiten und Warte-Funktion der
+// Neuverbindung (reconnectDelaysMs, sleepImpl). Gibt ein Objekt zurueck, mit dem ein Test auf das Ende von Vorgaengen warten kann.
+export function startApp(doc, storage, fetchImpl, settings) {
   const app = {
     doc: doc,
     storage: storage,
     fetchImpl: fetchImpl,
+    settings: settings === undefined ? {} : settings,
     store: new MessageStore(),
-    loadNumber: 0,
+    connection: null,
     pendingLoad: Promise.resolve(),
+    pendingStream: Promise.resolve(),
     isSending: false,
     pendingSend: Promise.resolve(),
-    streamNumber: 0,
-    streamController: null,
-    pendingStream: Promise.resolve(),
   };
 
-  fillRoomSelect(doc);
+  fillRoomSelect(doc, 'room-select');
+  fillRoomSelect(doc, 'room-switch');
   wireComposer(app);
 
   const loginForm = doc.getElementById('login-form');
   loginForm.addEventListener('submit', function (event) {
     event.preventDefault();
     handleJoin(app);
+  });
+
+  const roomSwitch = doc.getElementById('room-switch');
+  roomSwitch.addEventListener('change', function () {
+    handleRoomSwitch(app);
   });
 
   const leaveButton = doc.getElementById('leave-button');
@@ -299,7 +264,7 @@ export function startApp(doc, storage, fetchImpl) {
   }
 
   return {
-    // Wartet, bis der zuletzt gestartete Ladevorgang des Verlaufs fertig ist.
+    // Wartet, bis der zuletzt betretene Raum seinen Verlauf angezeigt und den Strom angefordert hat.
     waitForLoad: function () {
       return app.pendingLoad;
     },

@@ -68,3 +68,23 @@ export function jsonResponse(status, body) {
     },
   };
 }
+
+// Eine Warte-Funktion fuer Tests, die nie von selbst fertig wird (nur beim Abbruch ueber das Signal). Damit
+// bleibt die Neuverbindung "geparkt": Es entstehen keine Zeitgeber, die einen Test ewig offen halten.
+export function parkedSleep(milliseconds, signal) {
+  return new Promise(function (resolve) {
+    signal.addEventListener('abort', resolve);
+  });
+}
+
+// Eine Warte-Funktion fuer Tests, die jede Wartezeit merkt und sofort fertig ist. Die gemerkten
+// Wartezeiten stehen in "waits".
+export function createRecordingSleep() {
+  const waits = [];
+  const recordingSleep = function (milliseconds, signal) {
+    waits.push(milliseconds);
+    return Promise.resolve();
+  };
+  recordingSleep.waits = waits;
+  return recordingSleep;
+}
