@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { JSDOM } from 'jsdom';
 
 import { startApp } from '../public/js/main.js';
+import { withIdleStream } from './fake-server.js';
 
 const ROOM_A = '00000000-0000-4000-8000-00000000000a';
 const indexHtml = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf-8');
@@ -29,7 +30,7 @@ function makeMessage(id, senderId, senderName, content, sentAt) {
 async function joinRoomA(fetchImpl) {
   const dom = new JSDOM(indexHtml, { url: 'http://localhost/' });
   const doc = dom.window.document;
-  const handle = startApp(doc, dom.window.sessionStorage, fetchImpl);
+  const handle = startApp(doc, dom.window.sessionStorage, withIdleStream(fetchImpl));
 
   doc.getElementById('name-input').value = 'Anna';
   doc.getElementById('room-select').value = ROOM_A;
@@ -93,7 +94,7 @@ test('Verlauf: eigene Nachrichten (gleiche senderId) bekommen die Klasse own', a
     ]);
   };
 
-  const handle = startApp(doc, storage, fetchImpl);
+  const handle = startApp(doc, storage, withIdleStream(fetchImpl));
   await handle.waitForLoad();
 
   const messages = doc.querySelectorAll('#message-list .chat-message');
@@ -141,7 +142,7 @@ test('Verlauf: eine zu spaet eintreffende Antwort nach "Verlassen" wird verworfe
   };
   const dom = new JSDOM(indexHtml, { url: 'http://localhost/' });
   const doc = dom.window.document;
-  const handle = startApp(doc, dom.window.sessionStorage, slowFetch);
+  const handle = startApp(doc, dom.window.sessionStorage, withIdleStream(slowFetch));
   doc.getElementById('name-input').value = 'Anna';
   doc.getElementById('room-select').value = ROOM_A;
   doc.getElementById('login-form').dispatchEvent(new dom.window.Event('submit', { cancelable: true, bubbles: true }));

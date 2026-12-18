@@ -160,7 +160,12 @@ git push origin main
 **Commit-Message:** `feat(web-ui): Verlauf anzeigen, fremden Text als Text darstellen`
 
 **Geprüft und korrigiert:**
--
+- Tests laufen grün. Beim Stand nach Schritt 5 sind es 73 Tests ohne Fehler, davon gehören 51 zu den Schritten 3 und 4 (Zeit, Nachrichtenspeicher, Darstellung, Quelltext-Regeln, Verlauf im Bildschirm).
+- Im Browser geprüft: Zwei Nachrichten per `curl.exe` in Raum A gesendet (eine mit `<img src=x onerror=alert(1)>`), Seite neu geladen und Raum A betreten. Beide stehen mit Absender und Uhrzeit da. Der Angriffstext steht als Text da, es erscheint kein Dialog und kein Bild (S6).
+- Korrigiert gegenüber dem Auftrag: Die Klasse der Nachrichtenblase heisst `chat-message` statt `message`, weil `.message` schon die Textzeilen für Meldungen (Fehler beim Anmelden, Hinweis) gestaltet. Mit demselben Namen hätte die Fehlermeldung wie eine Blase ausgesehen.
+- Ergänzt gegenüber dem Auftrag: `sentAtToSeconds` in `time.js`. Der Speicher sortiert mit den Sekunden samt Nachkommastellen und nicht mit Millisekunden, damit zwei Nachrichten in derselben Millisekunde in der Reihenfolge des Servers bleiben (Test «Nachkommastellen entscheiden die Reihenfolge»). Der Speicher behält auch die ids herausgefallener Nachrichten, damit eine Nachricht nach dem Überschreiten der 500 nicht zurückkommt.
+- Ergänzt gegenüber dem Auftrag: Eine laufende Nummer (`loadNumber`) in `main.js` verwirft die Antwort eines alten Ladevorgangs. Wer «Verlassen» klickt, bevor der Verlauf ankommt, bekommt ihn nicht im falschen Bildschirm (Test «zu spät eintreffende Antwort»). `renderMessage` bekommt das Dokument als ersten Parameter, damit es ohne Browser testbar bleibt.
+- Beim ersten Testlauf zeigte Docker nur 19 Tests. Ursache: `docker compose run` baut ein schon vorhandenes Test-Image nicht neu. Vor dem Testen muss nach jeder Änderung unter `web-ui/` zuerst `docker compose --profile test build web-ui-test` laufen. Das gehört in die README.
 
 ---
 
@@ -179,7 +184,11 @@ git push origin main
 **Commit-Message:** `feat(web-ui): Nachrichten senden mit Eingabeprüfung und Fehlermeldung`
 
 **Geprüft und korrigiert:**
--
+- Tests laufen grün (73 Tests, 0 Fehler, davon 22 neu: `composer.test.js` und `composer-screen.test.js`).
+- Im Browser geprüft: Bei leerem Feld ist «Senden» ausgegraut. Enter sendet, das Feld wird geleert, die Nachricht steht nach dem Neuladen im Verlauf. Shift+Enter macht eine neue Zeile. Mit `docker compose stop chat-service` erscheint «Senden fehlgeschlagen: Der Chat-Server ist nicht erreichbar. Dein Text bleibt erhalten.», der Text bleibt im Feld. Nach `docker compose start chat-service` geht dieselbe Nachricht durch (S7).
+- Korrigiert gegenüber dem Auftrag: Bei Antwort 400 zeigt die Seite einen festen Text («Der Server hat die Nachricht abgelehnt (leer oder zu lang).»), weil der chat-service den Grund nicht im Körper der Antwort mitschickt (Spring zeigt ihn standardmässig nicht an). Leer und zu lang fängt die Seite ohnehin vorher selbst ab.
+- Ergänzt gegenüber dem Auftrag: (1) Während ein Senden läuft, ist ein zweites gesperrt, damit ein doppeltes Enter keine Nachricht doppelt verschickt (Test «zweites Enter»). (2) Hat die Person während des Sendens weitergetippt, wird das Feld nach dem Erfolg nicht geleert, damit nichts verloren geht. (3) Enter sendet nicht, während eine Eingabemethode einen Vorschlag bestätigt (`isComposing`). (4) Gesendet wird der Text ohne Leerzeichen am Rand.
+- Bekannte Grenze: Die Obergrenze von 4096 Bytes steht fest in `composer.js`, passend zum Standardwert von `CHAT_MAX_CONTENT_BYTES`. Würde der Wert im `.env` geändert, antwortet der Server mit 400 und die Seite zeigt den festen Text. Das ist bewusst so einfach gehalten.
 
 ---
 
@@ -198,7 +207,12 @@ git push origin main
 **Commit-Message:** `feat(web-ui): Live-Strom lesen und Nachrichten laufend anzeigen`
 
 **Geprüft und korrigiert:**
--
+- Tests laufen grün (107 Tests, 0 Fehler, davon 34 neu: `sse.test.js`, `connection.test.js`, `stream-screen.test.js`).
+- Im Browser mit zwei Fenstern geprüft (Anna und Bernd, beide Raum A, je drei Nachrichten): Jede Nachricht erscheint im anderen Fenster ohne Neuladen und genau einmal, eigene rechts blau mit «Du», fremde links grau mit Namen (S3).
+- Der Parser wird an jeder möglichen Stelle zerschnitten getestet, auch zwischen `\r` und `\n` und Zeichen für Zeichen. Ein Test mit einem in Bytes zerschnittenen Umlaut und Emoji zeigt, dass `TextDecoder` mit `stream: true` die Zeichen richtig zusammensetzt.
+- Ergänzt gegenüber dem Auftrag: (1) Jede Verbindung trägt eine laufende Nummer (`streamNumber`). Eine Nachricht einer alten Verbindung wird verworfen, ebenso eine Nachricht eines anderen Raums. (2) `isNearBottom` in `render.js` entscheidet, ob die Liste mitscrollt (Grenze 80 Pixel). Getestet wird das mit von Hand gesetzten Massen, weil jsdom kein Layout kennt. (3) Die Test-Hilfe `fake-server.js` baut einen Strom aus einem echten `ReadableStream`, der wie im Browser mit einem Fehler abbricht, wenn das Signal ausgelöst wird. Die älteren Tests bekommen über `withIdleStream` einen offenen, leeren Strom, weil die Seite jetzt nach dem Verlauf immer einen Strom öffnet.
+- Beim ersten Testlauf in meiner Umgebung fiel ein Test durch: Schloss der Server den Strom ohne Fehler, erschien kein Hinweis, weil nur der Fehlerfall behandelt war. Jetzt zeigen sowohl ein Fehler als auch ein Ende des Stroms den Hinweis «Verbindung getrennt», ausser der Strom wurde mit Absicht beendet.
+- Bekannte Grenze: Bei einem Abbruch verbindet sich die Seite noch nicht selbst neu. Das kommt in Schritt 8.
 
 ---
 

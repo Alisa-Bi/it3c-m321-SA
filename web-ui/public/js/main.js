@@ -8,7 +8,8 @@ import { ROOMS, findRoomById } from './rooms.js';
 import { validateName, saveIdentity, loadIdentity, clearIdentity } from './identity.js';
 import { fetchHistory } from './api.js';
 import { MessageStore } from './message-store.js';
-import { renderMessageList } from './render.js';
+import { renderMessageList, isNearBottom } from './render.js';
+import { openStream } from './connection.js';
 import { validateContent, updateSendButton, showSendError, submitMessage } from './composer.js';
 
 // Zeigt genau einen der beiden Bildschirme: "login" oder "chat".
@@ -42,15 +43,84 @@ function showChatNotice(doc, text) {
   doc.getElementById('chat-notice').textContent = text;
 }
 
-// Zeichnet die Nachrichtenliste neu und scrollt ganz nach unten (die neueste Nachricht ist unten).
-function drawMessages(app, identity) {
+// So weit (in Pixeln) darf die Liste vom unteren Rand entfernt sein, damit sie bei einer neuen
+// Nachricht weiter nach unten scrollt.
+const STICK_TO_BOTTOM_PIXELS = 80;
+
+// Zeichnet die Nachrichtenliste neu. Danach steht die Liste unten, wenn "forceBottom" gesetzt ist (beim
+// Laden des Verlaufs) oder die Person vorher schon (fast) unten war. Hat sie nach oben gescrollt, bleibt
+// die Position stehen.
+function drawMessages(app, identity, forceBottom) {
   const container = app.doc.getElementById('message-list');
+  const wasNearBottom = isNearBottom(container, STICK_TO_BOTTOM_PIXELS);
   const messages = app.store.getAll();
+  const previousScrollTop = container.scrollTop;
   renderMessageList(app.doc, container, messages, identity.senderId);
-  container.scrollTop = container.scrollHeight;
+  if (forceBottom || wasNearBottom) {
+    container.scrollTop = container.scrollHeight;
+  } else {
+    container.scrollTop = previousScrollTop;
+  }
 }
 
-// Laedt den Verlauf des Raums und zeigt ihn. Waehrend des Wartens kann die Person "Verlassen" klicken
+// Wird fuer jede Nachricht aus dem Strom aufgerufen. Nachrichten eines anderen Raums und bekannte
+// ids (zum Beispiel schon im Verlauf) werden nicht angezeigt. Die Nummer "streamNumber" gehoert zur
+// Verbindung, die die Nachricht geliefert hat: Eine Nachricht einer alten Verbindung wird verworfen.
+function handleStreamMessage(app, identity, streamNumber, message) {
+  if (streamNumber !== app.streamNumber) {
+    return;
+  }
+  if (message.roomId !== identity.roomId) {
+    return;
+  }
+  const wasAdded = app.store.add(message);
+  if (wasAdded) {
+    drawMessages(app, identity, false);
+  }
+}
+
+// Beendet die laufende Verbindung zum Strom (falls es eine gibt) und macht ihre Nummer ungueltig.
+function stopStream(app) {
+  app.streamNumber += 1;
+  if (app.streamController !== null) {
+    app.streamController.abort();
+    app.streamController = null;
+  }
+}
+
+// Oeffnet den Strom des Raums. Als Last-Event-ID dient die neueste Nachricht, die die Seite schon hat
+// (aus dem Verlauf), damit der Server nur nachliefert, was dazwischen kam. Bei einem leeren Raum gibt es
+// keine id und die Seite verbindet ohne Header. Die Neuverbindung nach einem Abbruch kommt in Schritt 8.
+function startStream(app, identity) {
+  stopStream(app);
+  const streamNumber = app.streamNumber;
+  const controller = new AbortController();
+  app.streamController = controller;
+
+  const lastEventId = app.store.newestId();
+  const streamPromise = openStream({
+    roomId: identity.roomId,
+    lastEventId: lastEventId,
+    signal: controller.signal,
+    fetchImpl: app.fetchImpl,
+    onMessage: function (message) {
+      handleStreamMessage(app, identity, streamNumber, message);
+    },
+  });
+
+  // Der Strom ist zu Ende: durch einen Fehler (Netz, Antwort 502) oder weil der Server ihn geschlossen hat.
+  // Wurde er mit Absicht beendet (Verlassen), ist die Nummer veraltet und es passiert nichts.
+  function handleStreamEnded() {
+    const wasStoppedOnPurpose = streamNumber !== app.streamNumber;
+    if (wasStoppedOnPurpose) {
+      return;
+    }
+    showChatNotice(app.doc, 'Verbindung getrennt. Lade die Seite neu, um dich wieder zu verbinden.');
+  }
+  app.pendingStream = streamPromise.then(handleStreamEnded, handleStreamEnded);
+}
+
+// Laedt den Verlauf des Raums, zeigt ihn und oeffnet danach den Strom. Waehrend des Wartens kann die Person "Verlassen" klicken
 // oder einen anderen Raum betreten. Dafuer gibt es die laufende Nummer "loadNumber": Kommt eine Antwort
 // zu einer veralteten Nummer an, wird sie verworfen. So landet nie der Verlauf eines alten Raums in
 // einem neuen.
@@ -59,7 +129,7 @@ async function loadHistory(app, identity) {
   const thisLoadNumber = app.loadNumber;
 
   app.store.clear();
-  drawMessages(app, identity);
+  drawMessages(app, identity, true);
   showChatNotice(app.doc, 'Verlauf wird geladen ...');
 
   let messages;
@@ -77,7 +147,8 @@ async function loadHistory(app, identity) {
   }
   app.store.addAll(messages);
   showChatNotice(app.doc, '');
-  drawMessages(app, identity);
+  drawMessages(app, identity, true);
+  startStream(app, identity);
 }
 
 // Zeigt den Chat-Bildschirm fuer die gespeicherte Identitaet und startet das Laden des Verlaufs.
@@ -176,6 +247,7 @@ function wireComposer(app) {
 // vergessen und zurueck zum Anmelden.
 function handleLeave(app) {
   app.loadNumber += 1;
+  stopStream(app);
   app.store.clear();
   clearIdentity(app.storage);
   app.doc.getElementById('name-input').value = '';
@@ -200,6 +272,9 @@ export function startApp(doc, storage, fetchImpl) {
     pendingLoad: Promise.resolve(),
     isSending: false,
     pendingSend: Promise.resolve(),
+    streamNumber: 0,
+    streamController: null,
+    pendingStream: Promise.resolve(),
   };
 
   fillRoomSelect(doc);
@@ -227,6 +302,10 @@ export function startApp(doc, storage, fetchImpl) {
     // Wartet, bis der zuletzt gestartete Ladevorgang des Verlaufs fertig ist.
     waitForLoad: function () {
       return app.pendingLoad;
+    },
+    // Wartet, bis der zuletzt geoeffnete Strom beendet ist (Ende, Fehler oder Abbruch).
+    waitForStream: function () {
+      return app.pendingStream;
     },
     // Wartet, bis das zuletzt gestartete Senden fertig ist.
     waitForSend: function () {

@@ -47,3 +47,11 @@ export function renderMessageList(doc, container, messages, ownSenderId) {
     container.appendChild(messageElement);
   }
 }
+
+// Prueft, ob die Liste (fast) ganz unten steht: hoechstens "thresholdPixels" vom unteren Rand entfernt.
+// Nur dann scrollt die Seite bei einer neuen Nachricht nach unten. Hat die Person nach oben gescrollt,
+// um Aelteres zu lesen, bleibt die Position stehen (docs/spec-chat-oberflaeche.md, Abschnitt 5.2).
+export function isNearBottom(container, thresholdPixels) {
+  const distanceToBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
+  return distanceToBottom <= thresholdPixels;
+}

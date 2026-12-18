@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { JSDOM } from 'jsdom';
 
 import { startApp } from '../public/js/main.js';
+import { withIdleStream } from './fake-server.js';
 
 const ROOM_B = '00000000-0000-4000-8000-00000000000b';
 
@@ -24,7 +25,7 @@ function openPage(storage) {
   const dom = new JSDOM(indexHtml, { url: 'http://localhost/' });
   const doc = dom.window.document;
   const usedStorage = storage === undefined ? dom.window.sessionStorage : storage;
-  const handle = startApp(doc, usedStorage, fakeFetch);
+  const handle = startApp(doc, usedStorage, withIdleStream(fakeFetch));
   return { dom: dom, doc: doc, storage: usedStorage, handle: handle };
 }
 

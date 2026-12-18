@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { JSDOM } from 'jsdom';
 
 import { startApp } from '../public/js/main.js';
+import { withIdleStream } from './fake-server.js';
 
 const ROOM_A = '00000000-0000-4000-8000-00000000000a';
 const indexHtml = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf-8');
@@ -27,7 +28,7 @@ function createServer() {
 async function joinRoomA(fetchImpl) {
   const dom = new JSDOM(indexHtml, { url: 'http://localhost/' });
   const doc = dom.window.document;
-  const handle = startApp(doc, dom.window.sessionStorage, fetchImpl);
+  const handle = startApp(doc, dom.window.sessionStorage, withIdleStream(fetchImpl));
   doc.getElementById('name-input').value = 'Anna';
   doc.getElementById('room-select').value = ROOM_A;
   doc.getElementById('login-form').dispatchEvent(new dom.window.Event('submit', { cancelable: true, bubbles: true }));
