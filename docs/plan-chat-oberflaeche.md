@@ -294,7 +294,9 @@ git push origin main
 **Commit-Message:** `test(web-ui): Kommentarregeln und verbotene Aufrufe im Quelltext prüfen`
 
 **Geprüft und korrigiert:**
--
+- Tests laufen grün (139 Tests, 0 Fehler, davon 4 neu in `comment-rules.test.js`). Es fehlten keine Kommentare, darum wurde am Quelltext nichts geändert. Zur Kontrolle wurde in einem Versuch ein Kommentar entfernt: Der Test schlug mit Datei und Zeile fehl, danach wurde der Kommentar wieder eingesetzt.
+- Ergänzt gegenüber dem Auftrag: Geprüft werden auch Methoden in Klassen (`add(message) {`) und zusätzlich `.some(` und `.every(`. Zeilen, die selbst Kommentare sind, zählen bei den verbotenen Aufrufen nicht.
+- Hinweis zu den Schritten 7 bis 9: Sie wurden in einem gemeinsamen Commit abgelegt, weil sich die Dateien überschneiden (`main.js`, `connection.js`, `fake-server.js`). Die Commit-Messages der drei Schritte oben gelten als Beschreibung der Teile dieses einen Commits.
 
 ---
 
