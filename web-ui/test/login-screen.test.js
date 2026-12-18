@@ -13,14 +13,19 @@ const ROOM_B = '00000000-0000-4000-8000-00000000000b';
 const INDEX_HTML_PATH = new URL('../public/index.html', import.meta.url);
 const indexHtml = fs.readFileSync(INDEX_HTML_PATH, 'utf-8');
 
+// Ein Server-Ersatz: Der Verlauf ist immer leer. Die Tests dieser Datei pruefen nur den Anmeldebildschirm.
+async function fakeFetch() {
+  return { status: 200, json: async function () { return []; } };
+}
+
 // Laedt die Seite in ein neues simuliertes Fenster. Mit "storage" kann ein Neuladen nachgemacht werden
 // (derselbe sessionStorage, neue Seite). Ohne Angabe gibt es ein frisches Fenster.
 function openPage(storage) {
   const dom = new JSDOM(indexHtml, { url: 'http://localhost/' });
   const doc = dom.window.document;
   const usedStorage = storage === undefined ? dom.window.sessionStorage : storage;
-  startApp(doc, usedStorage);
-  return { dom: dom, doc: doc, storage: usedStorage };
+  const handle = startApp(doc, usedStorage, fakeFetch);
+  return { dom: dom, doc: doc, storage: usedStorage, handle: handle };
 }
 
 // Tippt einen Namen ein, waehlt einen Raum und schickt das Formular ab.

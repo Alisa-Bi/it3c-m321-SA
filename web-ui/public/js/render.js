@@ -1,0 +1,49 @@
+// Baut Nachrichten als Elemente der Seite. Wichtigste Regel (docs/spec-chat-oberflaeche.md, 3.4):
+// Der Text anderer Personen kommt AUSSCHLIESSLICH ueber textContent in die Seite. Dadurch behandelt der
+// Browser ihn immer als Text und nie als Markup: "<img src=x onerror=...>" erscheint als diese Zeichen
+// und fuehrt nichts aus. Das Modul bekommt das Dokument als Parameter, damit es sich ohne Browser testen laesst.
+
+import { parseSentAt, formatTime } from './time.js';
+
+// Der Name, der bei eigenen Nachrichten statt des eigenen Namens steht.
+const OWN_SENDER_LABEL = 'Du';
+
+// Baut das Element einer Nachricht. Eigene (gleiche senderId) bekommen die Klasse "own" und stehen
+// rechts, fremde "other" und stehen links. Die Klassen legen nur das Aussehen fest (style.css).
+export function renderMessage(doc, message, ownSenderId) {
+  const isOwn = message.senderId === ownSenderId;
+
+  const messageElement = doc.createElement('article');
+  messageElement.className = isOwn ? 'chat-message own' : 'chat-message other';
+  messageElement.setAttribute('data-message-id', String(message.id));
+
+  const senderElement = doc.createElement('div');
+  senderElement.className = 'message-sender';
+  const senderName = message.senderName === undefined || message.senderName === null || message.senderName === '' ? 'Unbekannt' : String(message.senderName);
+  senderElement.textContent = isOwn ? OWN_SENDER_LABEL : senderName;
+
+  const textElement = doc.createElement('div');
+  textElement.className = 'message-text';
+  textElement.textContent = String(message.content);
+
+  const timeElement = doc.createElement('div');
+  timeElement.className = 'message-time';
+  const sentAtDate = parseSentAt(message.sentAt);
+  timeElement.textContent = formatTime(sentAtDate);
+
+  messageElement.appendChild(senderElement);
+  messageElement.appendChild(textElement);
+  messageElement.appendChild(timeElement);
+  return messageElement;
+}
+
+// Zeichnet die ganze Liste neu: erst alles Alte entfernen, dann jede Nachricht der Reihe nach anhaengen.
+export function renderMessageList(doc, container, messages, ownSenderId) {
+  while (container.firstChild !== null) {
+    container.removeChild(container.firstChild);
+  }
+  for (let i = 0; i < messages.length; i++) {
+    const messageElement = renderMessage(doc, messages[i], ownSenderId);
+    container.appendChild(messageElement);
+  }
+}

@@ -31,6 +31,15 @@
       <span id="chat-user-name" class="user-name"></span>
       <button id="leave-button" type="button">Verlassen</button>
     </header>
+    <p id="chat-notice" class="message notice" role="status"></p>
+    <div id="message-list" class="message-list" aria-live="polite"></div>
+
+    <!-- Eingabe: Enter sendet, Shift+Enter macht eine neue Zeile. -->
+    <form id="composer-form" class="composer" novalidate>
+      <textarea id="message-input" rows="2" placeholder="Nachricht schreiben ..." aria-label="Nachricht"></textarea>
+      <button id="send-button" type="submit" disabled>Senden</button>
+    </form>
+    <p id="send-error" class="message send-error" role="alert"></p>
   </main>
 
 </body>
