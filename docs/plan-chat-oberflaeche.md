@@ -315,7 +315,15 @@ git push origin main
 **Commit-Message:** `docs(readme): Stand der Chat-Oberfläche und Abnahme nachführen`
 
 **Geprüft und korrigiert:**
--
+Abnahme am frischen Klon (`git clone`, `.env` aus `.env.example`, `docker compose up -d --build`), Stand des Commits «Frutiger-Aero-Optik, Profilbilder und wählbare Hintergründe», von Hand in Chrome:
+- S1 bestanden: `docker compose ps` zeigt nur den `gateway` mit `0.0.0.0:8080->80/tcp`. `scripts/pruefe-gateway.ps1` meldet «alle 6 Pruefungen bestanden».
+- S2, S4, S5, S6 bestanden.
+- S3 mit Einschränkung: Alle Nachrichten kamen genau einmal an, eigene und fremde sind unterscheidbar. Im ersten Fenster erschienen sie sofort. Im zweiten Fenster dauerte es zeitweise mehrere Sekunden, danach lief es wieder flüssig. Die Grenze von höchstens 2 s ist damit nicht für jede Nachricht eingehalten. Die Ursache ist nicht geklärt. Gemessen am `gateway` mit `curl` stellt der Server die Nachricht nach etwa 10 ms zu (`scripts/pruefe-gateway.ps1`: «nach 0 s»). Die Verzögerung trat nur in einem der beiden Browserfenster auf und wurde nicht weiter eingegrenzt.
+- S7 mit derselben Beobachtung: Nach `docker compose stop chat-service` erscheint eine verständliche Fehlermeldung und der Text bleibt stehen. Nach `docker compose start chat-service` und Wartezeit lässt sich senden. Das zweite Fenster brauchte wieder mehrere Sekunden. Beim ersten Versuch war nicht lange genug gewartet worden (der chat-service braucht etwa 15 s, bis RabbitMQ erreichbar ist).
+- S8: `git ls-files .env web-ui/node_modules` ist leer, `.env` und `node_modules/` stehen in `.gitignore`.
+- `mvn clean test`: `BUILD SUCCESS`, chat-service 72 Tests, batch-writer 2 Tests, keine Fehler. Die ERROR-Zeilen im Log stammen von den Ausfalltests, die den Broker absichtlich abschalten.
+- Web-UI-Tests (`docker compose --profile test run --rm web-ui-test`): 162 Tests grün.
+- `scripts/pruefe-live-zustellung.ps1`: S3, S4 und S5 grün (400 Nachrichten je Instanz ohne Doppelte, Queue-Lebenszyklus, 100 Nachrichten ohne PostgreSQL in 0,1 s). Das Ende (S6, S7) wurde nicht abgewartet und ist nicht geprüft.
 
 ---
 
@@ -336,7 +344,7 @@ git push origin main
 **Commit-Message:** `feat(web-ui): Smileys beim Anzeigen durch Emojis ersetzen`
 
 **Geprüft und korrigiert:**
--
+entfällt, das Extra wurde nicht gebaut (siehe Abschnitt 7, Eintrag «Aussehen statt Extras 12 bis 15»).
 
 ---
 
@@ -355,7 +363,7 @@ git push origin main
 **Commit-Message:** `feat(web-ui): Tab-Titel zählt neue Nachrichten im Hintergrund`
 
 **Geprüft und korrigiert:**
--
+entfällt, das Extra wurde nicht gebaut (siehe Abschnitt 7, Eintrag «Aussehen statt Extras 12 bis 15»).
 
 ---
 
@@ -374,7 +382,7 @@ git push origin main
 **Commit-Message:** `feat(web-ui): Ton bei neuer Nachricht im Hintergrund`
 
 **Geprüft und korrigiert:**
--
+entfällt, das Extra wurde nicht gebaut (siehe Abschnitt 7, Eintrag «Aussehen statt Extras 12 bis 15»).
 
 ---
 
@@ -393,7 +401,7 @@ git push origin main
 **Commit-Message:** `docs: Extras beschreiben und Abnahme mit Extras nachführen`
 
 **Geprüft und korrigiert:**
--
+entfällt, das Extra wurde nicht gebaut (siehe Abschnitt 7, Eintrag «Aussehen statt Extras 12 bis 15»).
 
 ---
 
