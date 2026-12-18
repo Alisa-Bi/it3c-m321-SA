@@ -114,7 +114,11 @@ git push origin main
 **Commit-Message:** `feat(gateway): nginx als einzigen offenen Port mit Weiterleitung hinzufügen`
 
 **Geprüft und korrigiert:**
--
+- `docker compose up -d --build` baut und startet alle Dienste, `.\scripts\pruefe-gateway.ps1` meldet alle 6 Prüfungen bestanden: genau ein `published:` mit 8080, Senden 202, Verlauf 200 mit JSON-Array, `/api/gibtsnicht` 404, Content-Security-Policy und `no-cache` auf der Seite, und das Ereignis im Strom kommt ohne Verzögerung (0 s) an.
+- Korrigiert gegenüber dem Auftrag: Es gibt eine zusätzliche Datei `gateway/security-headers.conf`. nginx ersetzt Header der höheren Ebene, sobald ein Block eigene `add_header` setzt. Damit die Content-Security-Policy trotzdem auf jeder Antwort steht, wird die gemeinsame Datei in jedem Block eingebunden. Das Dockerfile kopiert sie zusätzlich.
+- Korrigiert nach dem ersten Lauf des Prüfskripts: Senden und Strom meldeten 503. Ursache war das Skript, nicht der gateway: RabbitMQ braucht nach dem Start einige Sekunden, und der chat-service antwortet bis dahin mit 503 (im Log `Connection refused` zu `rabbitmq:5672`). Das Skript wartet jetzt vor den Prüfungen, bis eine Probe-Nachricht mit 202 angenommen wird (höchstens 90 Sekunden). Danach lief alles grün.
+- Die Meldungen `Broken pipe` im Log des chat-service stammen vom Prüfskript, das die Strom-Verbindung nach dem Test beendet. Das ist erwartet.
+- Im Kommentar von `docker-compose.yml` stand «Kein Dienst veröffentlicht einen Port». Das gilt seit dieser Abgabe nicht mehr und wurde angepasst. Sonst ist an den bestehenden Diensten nichts geändert.
 
 ---
 

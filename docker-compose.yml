@@ -9,8 +9,8 @@
 # Abschnitt 7) - sie sollen die fuer diese Abgabe geprueften Szenarien
 # nicht gefaehrden koennen.
 #
-# Kein Dienst veroeffentlicht einen Port (web-gateway, das den einzigen
-# Port haette, ist ebenfalls nicht Teil dieser Abgabe).
+# Seit Bewertung 3 (Chat-Oberflaeche) veroeffentlicht genau ein Dienst einen
+# Port: der gateway (8080). Alle anderen Dienste bleiben ohne "ports:".
 
 services:
 
@@ -81,6 +81,20 @@ services:
     networks:
       - chat-net
     # Kein "ports:" Eintrag - batch-writer hat keine REST-Schnittstelle.
+
+  # Einziger Dienst mit veroeffentlichtem Port: liefert die Seite aus und leitet /api/messages und
+  # /api/stream an den chat-service weiter (docs/spec-chat-oberflaeche.md, Abschnitt 4.5).
+  # Kein depends_on mit Wartebedingung: der gateway startet auch ohne chat-service (S7).
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    ports:
+      - "8080:80"
+    depends_on:
+      - chat-service
+    networks:
+      - chat-net
 
 networks:
   chat-net:
